@@ -483,6 +483,38 @@ test('sandbox: painting the map re-rates tiles and resizes the city', () => {
     const r = decodeOsmData({ elements: gappy }, bbox, 32, 20);
     assert.equal(r.types[3 * 32 + 16], 'forest', 'park');
   });
+  test('OpenStreetMap import: areas cut open by the frame edge and multipolygons in pieces are filled', () => {
+    const pt = (x, y) => ({ lat: lat(y), lon: lon(x) });
+    const r = decodeOsmData(
+      {
+        elements: [
+          // a forest running past the top-left corner: Overpass sends only the inside part, open at both ends
+          {
+            type: 'way',
+            tags: { landuse: 'forest' },
+            geometry: [null, pt(-0.1, 0.45), pt(0.3, 0.45), pt(0.3, -0.1), null]
+          },
+          // a town mapped as a multipolygon whose outline is split over two ways, one drawn backwards
+          {
+            type: 'relation',
+            tags: { landuse: 'residential', type: 'multipolygon' },
+            members: [
+              { type: 'way', role: 'outer', geometry: [pt(0.5, 0.5), pt(0.9, 0.5), pt(0.9, 0.9)] },
+              { type: 'way', role: 'outer', geometry: [pt(0.5, 0.5), pt(0.5, 0.9), pt(0.9, 0.9)] }
+            ]
+          }
+        ]
+      },
+      bbox,
+      32,
+      20
+    );
+    const at = (x, y) => r.types[y * 32 + x];
+    assert.equal(at(3, 3), 'forest', 'forest inside the frame');
+    assert.equal(at(8, 6), 'forest');
+    assert.ok(['commercial', 'residential', 'industrial'].includes(at(22, 14)), 'town: ' + at(22, 14));
+    assert.ok(r.types.filter(t => ['commercial', 'residential', 'industrial'].includes(t)).length >= 30);
+  });
   test('OpenStreetMap import: an empty answer still makes a playable map, and the query is bounded', () => {
     const r = decodeOsmData({ elements: [] }, bbox, 32, 20);
     assert.equal(r.types.length, 640);
