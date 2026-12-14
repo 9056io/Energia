@@ -1,0 +1,9 @@
+{
+  "name": "energia",
+  "private": true,
+  "description": "ENERGIA: an SDG 7 energy-grid strategy game",
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test tests/engine.test.js"
+  }
+}

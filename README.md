@@ -1,0 +1,42 @@
+# ENERGIA
+
+An energy-grid strategy game for UN Sustainable Development Goal 7. Every game generates a new city with its own climate, coastline, rivers and demand. Read the land, drag producers onto the map, and keep the lights on with power that is reliable, affordable and clean. Volta, the AI companion, analyses the city and explains every decision, and the Energy Academy teaches how each producer works.
+
+Open `index.html` in a modern browser. No build step or server is needed.
+
+Costs and outputs are illustrative game values. The Academy's real-world ranges are typical published figures.
+
+
+## Modes
+
+- **Basic** and **Advanced**: ten-day games graded A to E.
+- **Endless Mode**: Advanced rules with no day limit. Demand growth speeds up after day 10, events arrive more often after day 15, and losing too much habitat to power plants triggers a public backlash. Survive as long as you can, or retire to see your score.
+- **Meltdown Mode**, the hardest: Endless with every dial turned up. Less starting money, a 75% clean target and a stricter public (you lose below 20% approval or $−100M). A threat level rises every five days, raising demand growth, the carbon charge and upkeep. Plants break down at random (older ones more often), so you need enough spare capacity to lose your biggest plant, which grid engineers call N-1. Meltdown adds fuel embargoes, cyberattacks that lock batteries, heat domes and superstorms that trip your biggest plant. Each day scores points, worth more at higher threat levels and for clean, reliable days.
+- **Cheat code**: type `MONEYBAGS` in the City code box (or `MONEYBAGS 22` for city 22), then pick any mode. You start with $10,000,000M instead of the usual budget. After that everything works as normal: money goes up and down, you can still go bankrupt, and scores and achievements count.
+- **Sandbox Mode** (extra, free play): build your own world. Press **Edit map** to paint deep or shallow sea, beaches, plains, forest, desert, hills, mountains, rivers, lakes, geothermal vents, homes, the city centre and industry, and to make tiles sunnier, cloudier, windier or calmer. You can also set the climate or start from a blank map. **Import a real place**: search for any town on a free OpenStreetMap map (Leaflet + Nominatim), fit the area in the frame, and the game fetches its coastline, rivers, lakes, parks and forests, land use, streets, summits and real power plants from the free Overpass API and turns them into a map, with the real plants shown in the preview. No API keys or accounts. Offline, **import a map picture** instead (a screenshot from any web map): it is decoded on your device into water, parks and forest, city, sand and open land, ignoring the map's buttons, panels, labels and logo. You see a preview before using either one. Sandbox also has unlimited money, all ten producers, no losing, no day limit and a weather picker. Sandbox games don't count towards best scores or achievements.
+- **Recommended order**: Basic → Advanced → Endless → Meltdown. The title screen numbers the modes and marks the next one to try. Every mode stays open.
+- **Simple layout**: the header has one Menu (New city, How to play, Tutorial, Energy Academy, Sound). The side panel puts Run day first, shows the three key projection numbers with the rest behind More stats, keeps Volta's two main buttons with the others behind More…, and folds the goals into a panel that says how many you are meeting. On phones the header shrinks to two short lines.
+- **Tutorial**: a step-by-step guided tour starts by itself when a game begins. It spotlights every part of the screen and explains each meter, overlay, producer, Volta's buttons, the chart, the weather outlook, running a day and the scoring, with extra steps in Endless and Meltdown. Use Next and Back (or the arrow keys), Skip tutorial (or Esc), and tick "Don't show this tutorial again" to stop it starting by itself. Replay it any time from the Tutorial button or How to play.
+
+## CodeFest 2026 notes
+
+- SDG: **Goal 7, Affordable and Clean Energy** (with links to Goal 13, Climate Action). The end screen shows an SDG 7 scorecard: access (7.1), clean share (7.2), efficiency (7.3), affordability and CO₂ avoided.
+- Runs offline from `index.html` (fonts fall back to system fonts without internet). For the Web Builders category, push these files to a GitHub repository and turn on GitHub Pages, with `index.html` at the root.
+- Real-place import uses only free, keyless OpenStreetMap services and follows their usage policies: the attribution "© OpenStreetMap contributors" is always shown, place search (Nominatim) runs only when you press Search and at most once a second, and each import makes one Overpass request. Map data © OpenStreetMap contributors, available under the Open Database License. The rest of the game works without internet. OpenStreetMap refuses map tiles to pages opened straight from a file (they send no web address), so for the real-place import serve the folder over http: GitHub Pages, or `npm start` (which runs `npx serve`) or `python -m http.server` in this folder, then open the address it prints. It also can't run inside a Claude artifact, which blocks outside maps.
+- No API keys are in the code. Volta's typed answers use Claude only when the page is opened as a Claude artifact; everywhere else they come from the built-in rules. "How Volta uses AI" in the game explains what is AI, what data is sent and its limits.
+
+## Code structure
+
+| File | What it does |
+|---|---|
+| `data.js` | Producer stats, climates, weather, city names and all Energy Academy text |
+| `engine.js` | Pure simulation with no DOM: seeded city generation, placement rules, hour-by-hour dispatch, environment and scoring |
+| `sprites.js` | Canvas drawing for terrain and every producer |
+| `mapimport.js` | Sandbox map import: turns OpenStreetMap data, or a map picture, into a game map (pure code, no network, unit-tested) |
+| `vendor/leaflet/` | Leaflet 1.9.4 map viewer (BSD-2-Clause), loaded only when the real-place importer opens |
+| `game.js` | The interface: map, drag and drop, panels, Volta, Academy, achievements, save and resume |
+| `tests/engine.test.js` | Automated tests for the engine |
+
+Run the tests with Node 18 or newer: `node --test tests/engine.test.js` (or `npm test`). They check that city codes are deterministic and portable, energy balances in every hour, no producer exceeds its capacity, batteries stay within their limits, placement rules hold, heatwaves derate steam plants, Endless Mode keeps generating, Meltdown's threat level, breakdowns, events and points behave as described, and the scoring rewards clean, reliable grids.
+
+City generation uses a seeded random number generator and a seeded shuffle (never a random sort comparator), so a city code builds the same city in every browser.

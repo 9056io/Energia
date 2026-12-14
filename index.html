@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ENERGIA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand" title="UN SDG 7: Affordable and Clean Energy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg><span>ENERGIA</span
+        ><span class="sdg small">SDG 7</span>
+      </div>
+      <div class="cityline"><b id="cityName">—</b><span id="cityMeta"></span></div>
+      <div class="meters">
+        <div class="meter"><span id="dayLbl">Day</span><b id="dayVal">1/10</b></div>
+        <div class="meter"><span>Clock</span><b id="clockVal">06:00</b></div>
+        <div class="meter"><span>Funds</span><b id="fundsVal">$0M</b></div>
+        <div class="meter"><span>Environment</span><b id="envVal">100</b></div>
+        <div class="meter threat" id="threatMeter" hidden><span>Threat</span><b id="threatVal">I</b></div>
+        <div class="meter appr">
+          <span>Approval</span><b id="apprVal">65%</b><i><em id="apprBar"></em></i>
+        </div>
+      </div>
+      <div class="topbtns">
+        <button class="tb" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+          <span aria-hidden="true">☰</span> Menu
+        </button>
+        <div class="menu" id="menu" hidden>
+          <button class="tb" id="newBtn">New city</button>
+          <button class="tb" id="helpBtn">How to play</button>
+          <button class="tb" id="tourBtn" title="Step-by-step guide to every part of the screen">Tutorial</button>
+          <button class="tb" id="academyBtn" hidden>Energy Academy</button>
+          <button class="tb" id="soundBtn" aria-pressed="true" title="Sound effects">Sound on</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="game">
+      <section class="stage">
+        <div class="nextstep" id="nextstep" role="status" aria-live="polite"></div>
+        <div class="maptools">
+          <div class="layers" role="group" aria-label="Map overlay" id="layers">
+            <button data-layer="none" class="on">Terrain</button>
+            <button data-layer="sun">Sun</button>
+            <button data-layer="wind">Wind</button>
+            <button data-layer="water">Water</button>
+            <button data-layer="heat">Heat</button>
+            <button data-layer="bio">Forest fuel</button>
+            <button data-layer="air">Air</button>
+          </div>
+          <button
+            class="editbtn"
+            id="editBtn"
+            hidden
+            title="Paint terrain, water, towns and resources, or import a real place from OpenStreetMap"
+          >
+            Edit map
+          </button>
+          <div class="scale" id="scale"><span>Poor</span><i></i><span>Excellent</span></div>
+        </div>
+        <div class="mapwrap" id="mapwrap">
+          <canvas
+            id="map"
+            tabindex="0"
+            aria-label="City map. Drag producers here to build, or focus the map and use the arrow keys and Enter."
+          ></canvas>
+          <div class="tip" id="tip" hidden></div>
+          <div class="sky" id="sky"></div>
+          <div class="inspect" id="inspect" hidden></div>
+        </div>
+        <div class="trayhead">
+          <h2>Producers</h2>
+          <p id="trayHint">Drag a card onto a green tile, or tap a card and then a tile.</p>
+        </div>
+        <div class="tray" id="tray"></div>
+        <div class="editor" id="editor" hidden>
+          <div class="edhead">
+            <h2>Map editor</h2>
+            <p>Pick a brush, then drag across the map. Buildings and reservoirs are protected.</p>
+          </div>
+          <div class="edbrushes" id="edBrushes" role="group" aria-label="Brushes"></div>
+          <div class="edrow">
+            <span>Brush size</span>
+            <div class="edsize" id="edSize" role="group" aria-label="Brush size">
+              <button type="button" data-size="1">Small</button><button type="button" data-size="2">Medium</button
+              ><button type="button" data-size="3">Large</button>
+            </div>
+            <label
+              >Climate
+              <select id="edClimate"></select
+            ></label>
+          </div>
+          <div class="edrow">
+            <button type="button" class="btn" id="edImport">Import a real place</button>
+            <button type="button" class="btn" id="edPicture">Import a map picture</button>
+            <button type="button" class="btn" id="edBlank">Start from a blank map</button>
+            <input type="file" id="edFile" accept="image/*" hidden />
+          </div>
+          <p class="edtip">
+            Import tip: search for any town on the free OpenStreetMap map and fit it in the frame. Its coastline, water,
+            parks, streets, summits and real power plants become your map. Offline, import a picture of a map instead.
+            Then fix anything with the brushes.
+          </p>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="card runcard">
+          <div class="forecast" id="forecast"></div>
+          <div class="strip" id="strip" aria-label="Ten-day outlook"></div>
+          <div class="runrow">
+            <button class="run" id="runBtn"><span>Run day</span><small id="runSub">Simulate 24 hours</small></button>
+            <button class="speed" id="speedBtn" title="Simulation speed">1×</button>
+          </div>
+          <label class="sandbox" id="sandbox" hidden
+            >Sandbox weather for today
+            <select id="sbWeather" aria-label="Choose today's weather"></select
+          ></label>
+          <button class="retire" id="retireBtn" hidden>Retire and see my score</button>
+        </section>
+        <section class="card gridcard">
+          <div class="ghead">
+            <h2 id="chartTitle">Tomorrow’s projection</h2>
+            <span id="chartNote"></span>
+          </div>
+          <div class="fig" id="chartFig">
+            <canvas id="chart" aria-label="Hourly supply and demand chart. Hover or tap for details."></canvas>
+            <div class="ctip" id="ctip" hidden></div>
+          </div>
+          <div class="legend" id="legend"></div>
+          <div class="stats" id="stats"></div>
+          <button type="button" class="moretoggle" id="statsMore" aria-expanded="false">More stats</button>
+        </section>
+
+        <section class="card volta">
+          <div class="vhead">
+            <div class="avatar" aria-hidden="true">
+              <svg viewBox="0 0 40 40">
+                <circle cx="20" cy="20" r="18" />
+                <path d="M22 8 13 22h6l-2 10 10-15h-6z" />
+              </svg>
+            </div>
+            <div>
+              <h2>Volta</h2>
+              <p id="voltaStatus">Your grid companion</p>
+            </div>
+            <button class="aiinfo" id="aiInfo">How Volta uses AI</button>
+          </div>
+          <div class="log" id="log" aria-live="polite"></div>
+          <div class="quick" id="quick">
+            <button data-q="analyse">Analyse the city</button>
+            <button data-q="next">What should I build?</button>
+            <button data-q="starter" id="starterBtn">Build me a starter grid</button>
+            <button data-q="sites" class="extra">Show best sites</button>
+            <button data-q="explain" class="extra">Explain my grid</button>
+            <button type="button" class="moreq" id="quickMore" aria-expanded="false">More…</button>
+          </div>
+          <form class="ask" id="askForm">
+            <input
+              id="askIn"
+              maxlength="300"
+              autocomplete="off"
+              placeholder="Ask Volta anything about energy…"
+              aria-label="Ask Volta"
+            /><button>Ask</button>
+          </form>
+        </section>
+
+        <details class="card goals" id="goals">
+          <summary>
+            <h2>Goals</h2>
+            <span id="goalSum"></span>
+          </summary>
+          <div class="objectives" id="objectives"></div>
+        </details>
+      </aside>
+    </main>
+    <footer class="foot">
+      ENERGIA is an educational model with illustrative costs and outputs. It is not a real grid-dispatch simulator.
+    </footer>
+
+    <div class="ghostdrag" id="ghost" hidden><canvas width="64" height="64"></canvas></div>
+
+    <div class="overlay" id="title">
+      <div class="titlecard">
+        <div class="tlogo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg>ENERGIA<span
+            class="sdg"
+            ><b>SDG 7</b> Affordable and Clean Energy</span
+          >
+        </div>
+        <h1>Every city is a new puzzle. Power it.</h1>
+        <p class="lead">
+          <b>How can we power a city without harming it?</b> A fresh city is generated for every game, with its own
+          coastline, rivers, climate and demand. Read the land, choose the right producers and give its people power
+          that is reliable, affordable and clean for ten days. That is UN Sustainable Development Goal 7.
+        </p>
+        <button class="btn primary contbtn" id="contBtn" hidden></button>
+        <p class="order" id="modeOrder">
+          <b>Recommended order:</b> Basic → Advanced → Endless → Meltdown. Each mode builds on the one before, so play
+          them in order. Every mode is open, so you can still jump ahead.
+        </p>
+        <div class="modes">
+          <button class="mode" data-mode="basic">
+            <em class="step">1 · Start here</em>
+            <b>Basic Mode</b
+            ><span
+              >Five producers: solar, wind, hydro, gas and batteries. A quick guided start. Ideal for a first
+              game.</span
+            >
+          </button>
+          <button class="mode" data-mode="advanced">
+            <em class="step">2</em>
+            <b>Advanced Mode</b
+            ><span
+              >All ten producers, carbon pricing, storm cut-outs, heat-limited steam plants and must-run coal. Opens
+              with the Energy Academy.</span
+            >
+          </button>
+          <button class="mode" data-mode="endless">
+            <em class="step">3</em>
+            <b>Endless Mode</b
+            ><span
+              >Advanced rules with no day limit. Demand keeps climbing and city events keep coming. How long can you
+              keep the lights on?</span
+            ><small id="endlessBest"></small>
+          </button>
+          <button class="mode" data-mode="meltdown">
+            <em class="step">4 · Hardest</em>
+            <b>Meltdown Mode</b
+            ><span
+              >The hardest test. Endless with a rising threat level, plants that break down, embargoes, cyberattacks and
+              superstorms, less money and a stricter public. Score as many points as you can.</span
+            ><small id="meltdownBest"></small>
+          </button>
+        </div>
+        <button class="mode sandboxmode" data-mode="sandbox">
+          <em class="step">Extra · Free play</em><b>Sandbox Mode</b
+          ><span
+            >Build your own world: paint land, water, hills, forests, towns and windy or sunny zones, or import a real
+            place from OpenStreetMap. Unlimited money, all ten producers, no losing, no day limit, and you pick the
+            weather. Doesn’t count towards scores or achievements.</span
+          >
+        </button>
+        <div class="seedrow">
+          <label for="seedIn">City code</label
+          ><input id="seedIn" autocomplete="off" spellcheck="false" placeholder="Random" /><button
+            class="btn"
+            id="dailyBtn"
+            type="button"
+          >
+            Use today’s city</button
+          ><span>Everyone gets the same city today, so you can compare grades. Share any code to replay a city.</span>
+        </div>
+        <div class="achrow" id="achRow"></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="academy" hidden>
+      <div class="acad">
+        <nav class="acnav" id="acNav" aria-label="Academy chapters"></nav>
+        <article class="acbody" id="acBody"></article>
+        <button class="x" id="acClose" aria-label="Close">×</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="modal" hidden><div class="mcard" id="mcard"></div></div>
+    <div class="tourshade" id="tourShade" hidden></div>
+    <div class="coach" id="coach" hidden></div>
+
+    <script src="data.js"></script>
+    <script src="engine.js"></script>
+    <script src="sprites.js"></script>
+    <script src="mapimport.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
