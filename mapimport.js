@@ -578,9 +578,10 @@ function decodeOsmData(osm, bbox, gw, gh, opts = {}) {
     let ya = Infinity,
       yb = -Infinity;
     for (const g of rings)
-      for (let j = 1; j < g.length; j++) {
+      for (let j = 1; j <= g.length; j++) {
+        // j === g.length closes the ring (a zero-length step when it is already closed)
         const a = [toX(g[j - 1].lon), toY(g[j - 1].lat)],
-          b = [toX(g[j].lon), toY(g[j].lat)];
+          b = [toX(g[j % g.length].lon), toY(g[j % g.length].lat)];
         if (a[1] === b[1]) continue;
         segs.push(a[1] < b[1] ? [a, b] : [b, a]);
         ya = Math.min(ya, a[1], b[1]);
@@ -597,9 +598,34 @@ function decodeOsmData(osm, bbox, gw, gh, opts = {}) {
           put(x, y, k, z);
     }
   };
-  const closed = g => g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
+  const same = (p, q) => p.lat === q.lat && p.lon === q.lon;
   // Overpass leaves gaps (null) where a shape runs outside the area it was asked about: skip them
   const pts = g => (Array.isArray(g) ? g.filter(p => p && isFinite(p.lat) && isFinite(p.lon)) : null);
+  // a multipolygon arrives as loose member ways: join them end to end into rings. Pieces cut short at the
+  // frame edge can't be joined, so whatever is left of a ring is closed with a straight line
+  const rings = parts => {
+    const left = parts.filter(g => g.length > 1).map(g => g.slice()),
+      out = [];
+    while (left.length) {
+      const r = left.shift();
+      while (!same(r[0], r[r.length - 1])) {
+        const end = r[r.length - 1];
+        let k = left.findIndex(g => same(g[0], end));
+        if (k >= 0) {
+          r.push(...left.splice(k, 1)[0].slice(1));
+          continue;
+        }
+        k = left.findIndex(g => same(g[g.length - 1], end));
+        if (k >= 0) {
+          r.push(...left.splice(k, 1)[0].reverse().slice(1));
+          continue;
+        }
+        break;
+      }
+      out.push(r);
+    }
+    return out;
+  };
   for (const e of els) {
     const t = e.tags || {};
     if (e.geometry) e.geometry = pts(e.geometry);
@@ -639,12 +665,15 @@ function decodeOsmData(osm, bbox, gw, gh, opts = {}) {
     const k = classifyOsmTags(t);
     if (!k) continue;
     const z = t.landuse === 'industrial' ? 1 : ['commercial', 'retail'].includes(t.landuse) ? 2 : 0;
-    if (e.type === 'way' && e.geometry) {
-      if (closed(e.geometry) && t.waterway !== 'river' && t.waterway !== 'canal') fill([e.geometry], k, z);
-      else line(e.geometry, k, t.waterway === 'river' ? 1 : 0); // rivers and canals drawn as lines
+    if (e.type === 'way' && e.geometry && e.geometry.length > 1) {
+      // rivers and canals are lines; everything else asked for is an area, even when the frame edge cut
+      // its outline open (a big forest or town reaching past the frame still has to be filled)
+      if (t.waterway === 'river' || t.waterway === 'canal') line(e.geometry, k, t.waterway === 'river' ? 1 : 0);
+      else if (e.geometry.length > 2) fill([e.geometry], k, z);
+      else line(e.geometry, k, 0);
     } else if (e.type === 'relation' && e.members)
       fill(
-        e.members.filter(m => m.type === 'way' && m.geometry && m.role !== 'subarea').map(m => m.geometry),
+        rings(e.members.filter(m => m.type === 'way' && m.geometry && m.role !== 'subarea').map(m => m.geometry)),
         k,
         z
       );
