@@ -2058,3 +2058,279 @@ canvas.painting {
 .osmplants span {
   color: var(--muted);
 }
+
+/* ---------- animations ---------- */
+.daybanner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px 8px 12px;
+  border-radius: 12px;
+  background: rgba(10, 30, 42, 0.88);
+  color: #fff;
+  pointer-events: none;
+  transform: translateX(-50%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.daybanner[hidden] {
+  display: none;
+}
+.daybanner svg {
+  width: 34px;
+  height: 34px;
+}
+.daybanner b {
+  display: block;
+  font: 700 20px var(--hd);
+  line-height: 1.1;
+}
+.daybanner span {
+  font-size: 13px;
+  color: #a9c6d2;
+}
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+.meter.appr em {
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* header numbers flash when they change */
+  .meter b {
+    display: inline-block;
+    transform-origin: left center;
+  }
+  .meter b.up {
+    animation: meterUp 0.9s ease-out;
+  }
+  .meter b.down {
+    animation: meterDown 0.9s ease-out;
+  }
+  @keyframes meterUp {
+    0% {
+      color: #8ff0b4;
+      transform: scale(1.18);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes meterDown {
+    0%,
+    30% {
+      color: #ff8a7a;
+    }
+    10% {
+      transform: translateX(-3px);
+    }
+    20% {
+      transform: translateX(3px);
+    }
+    30% {
+      transform: translateX(-2px);
+    }
+    40% {
+      transform: none;
+    }
+  }
+  /* Volta's messages slide in */
+  .log .msg {
+    animation: msgIn 0.35s ease-out;
+  }
+  @keyframes msgIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  /* pop-up cards and screens */
+  .overlay:not([hidden]) {
+    animation: fadeIn 0.22s ease-out;
+  }
+  .overlay:not([hidden]) > .mcard {
+    animation: cardIn 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes cardIn {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+    }
+  }
+  /* day report tiles appear one after another */
+  .mcard .rgrid .stat {
+    animation: statIn 0.4s ease-out both;
+  }
+  .mcard .rgrid .stat:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .mcard .rgrid .stat:nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .mcard .rgrid .stat:nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .mcard .rgrid .stat:nth-child(5) {
+    animation-delay: 0.2s;
+  }
+  .mcard .rgrid .stat:nth-child(6) {
+    animation-delay: 0.25s;
+  }
+  .mcard .rgrid .stat:nth-child(n + 7) {
+    animation-delay: 0.3s;
+  }
+  @keyframes statIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.95);
+    }
+  }
+  .mcard .big {
+    animation: gradeIn 0.6s 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+  }
+  @keyframes gradeIn {
+    from {
+      opacity: 0;
+      transform: scale(0.3) rotate(-12deg);
+    }
+  }
+  /* producer cards rise into the tray one by one */
+  .tray .pcard {
+    animation: cardRise 0.4s ease-out both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+  @keyframes cardRise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  .pcard:hover canvas {
+    animation: wobble 0.5s ease-out;
+  }
+  @keyframes wobble {
+    30% {
+      transform: rotate(-6deg) scale(1.06);
+    }
+    60% {
+      transform: rotate(4deg) scale(1.04);
+    }
+  }
+  /* a shine sweeps across the Run day button while it is ready */
+  .run {
+    position: relative;
+    overflow: hidden;
+  }
+  .run:not(:disabled)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: shine 4s ease-in-out 1s infinite;
+    pointer-events: none;
+  }
+  @keyframes shine {
+    0% {
+      transform: translateX(-120%);
+    }
+    30%,
+    100% {
+      transform: translateX(120%);
+    }
+  }
+  /* the next-step hint fades in when it changes */
+  .nextstep.fresh > * {
+    animation: msgIn 0.4s ease-out;
+  }
+  /* living weather icons in the forecast, the map badge and the day banner */
+  :is(.forecast, .sky, .daybanner, .strip .today) .wx .rays {
+    transform-box: view-box;
+    transform-origin: 20px 18px;
+    animation: spin 14s linear infinite;
+  }
+  :is(.forecast, .sky, .daybanner, .strip .today) .wx .cl {
+    animation: drift 4s ease-in-out infinite alternate;
+  }
+  :is(.forecast, .sky, .daybanner, .strip .today) .wx .gust path {
+    stroke-dasharray: 18 6;
+    animation: gust 1.6s linear infinite;
+  }
+  :is(.forecast, .sky, .daybanner, .strip .today) .wx .bolt {
+    animation: bolt 2.4s steps(1) infinite;
+  }
+  :is(.forecast, .sky, .daybanner) .wx-cold {
+    animation: spin 18s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes drift {
+    from {
+      translate: -1.5px 0;
+    }
+    to {
+      translate: 1.5px 0;
+    }
+  }
+  @keyframes gust {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+  @keyframes bolt {
+    0%,
+    70% {
+      opacity: 1;
+    }
+    75% {
+      opacity: 0.2;
+    }
+    80% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 0.3;
+    }
+  }
+  .daybanner.show {
+    animation: bannerIn 2.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  @keyframes bannerIn {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -30px) scale(0.9);
+    }
+    15%,
+    80% {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -12px);
+    }
+  }
+  /* the threat meter throbs at high Meltdown levels */
+  .meter.threat[data-tier='4'] b,
+  .meter.threat[data-tier='5'] b {
+    animation: throb 1.6s ease-in-out infinite;
+  }
+  @keyframes throb {
+    50% {
+      opacity: 0.6;
+    }
+  }
+}
