@@ -1867,178 +1867,18 @@
       `<p><b>${d.name} built.</b> ${notes[b.key]}${b.loss > 0.06 ? ` It’s far from the city, so ${pct(b.loss)} is lost on the lines.` : ''}</p>`
     );
   }
-  function localAnswer(q) {
-    const s = q.toLowerCase(),
-      has = (...w) => w.some(x => s.includes(x));
-    if (has('fair', 'safe'))
-      return '<p>In ENERGIA nuclear gets no hidden penalty. It has zero smoke and CO₂, follows demand between 50% and 100%, and gives large steady output. Its real trade-offs are built in: high cost, two days to build, a cooling-water site and a 12% derate in heat, just like coal and gas.</p>';
-    for (const k of ALL_TECH) {
-      if (has(k, TECH[k].short.toLowerCase())) {
-        const ch = ACADEMY.find(a => a.tech === k);
-        const site = bestSites(k, 1)[0];
-        return `<p><b>${TECH[k].name}</b>: ${esc(TECH[k].blurb)}</p><p>Strengths: ${ch.pros[0]} Weakness: ${ch.cons[0]}</p><p>Environment: ${esc(TECH[k].impact)}</p><p>${site ? `Best site here rates ${pct(site.q)}, about ${fmt(estAvg(k, site.q, site.loss))} MW on average.` : 'There is no valid site for it in this city.'}${techList().includes(k) ? '' : ' It unlocks in Advanced Mode.'}</p>`;
-      }
-    }
-    if (has('environment', 'smog', 'air', 'nature', 'habitat', 'pollut', 'water', 'wildlife', 'fish'))
-      return `<p>Three effects beyond CO₂: <b>air</b> (smoke from coal, biomass and gas, worse on calm or hot days), <b>habitat</b> (land each plant takes; dams flood the valley) and <b>cooling water</b> (steam plants lose 12% in heatwaves and droughts). Your environment score is ${Math.round(envScore(S.proj))}/100: air ${Math.round(S.proj.air)}, habitat ${Math.round(habitat())}. Switch on the Air overlay to see the smog.</p>`;
-    if (has('night', 'evening', 'peak', 'dark'))
-      return '<p>Evening is the hardest time: demand peaks just as solar fades. Batteries charged at midday, wind, hydro or a gas plant cover it.</p>';
-    if (has('blackout', 'short', 'fail', 'red')) return explainGrid();
-    if (has('money', 'fund', 'cash', 'cost', 'afford', 'cheap'))
-      return `<p>You have ${fundsText()}. You earn about $20M per 1,000 MWh delivered and pay fines for every MWh missed, so reliability pays. Solar and wind are the cheapest clean options. Selling a plant returns 40%.</p>`;
-    if (has('co2', 'carbon', 'emission', 'clean', 'pollut'))
-      return `<p>Clean share counts solar, wind, hydro, geothermal, nuclear and biomass. Your target is ${S.city.cleanTarget}%. Gas emits about 0.45 t per MWh and coal 0.95 t, which lowers approval${S.mode === 'advanced' ? ' and costs a carbon charge' : ''}.</p>`;
-    if (has('weather', 'forecast', 'tomorrow', 'storm', 'cloud')) {
-      const w = S.city.forecast[S.day];
-      return `<p>Today’s forecast is <b>${WEATHER.find(x => x.id === w).label}</b>. ${weatherAdvice[w]}</p>`;
-    }
-    if (has('where', 'site', 'place', 'best')) return nextMove();
-    if (has('city', 'analys', 'about')) return analyseCity();
-    return nextMove();
-  }
-
-  /* ---------- Volta: Claude-powered answers when the page can ask Claude ---------- */
-  let sampleFn = null,
-    aiOn = store.get('energia-ai') !== 'off';
-  const aiStatus = () => {
-    $('voltaStatus').textContent = sampleFn
-      ? aiOn
-        ? 'Your grid companion · AI answers on'
-        : 'Your grid companion · AI answers off'
-      : 'Your grid companion · built-in answers';
-  };
-  if (window.claude && typeof window.claude.use === 'function') {
-    window.claude
-      .use('sample')
-      .then(f => {
-        sampleFn = f;
-        aiStatus();
-      })
-      .catch(() => {});
-  }
+  /* ---------- Volta: how it works ---------- */
   $('aiInfo').onclick = () => {
-    modal(`<h2>How Volta uses AI</h2>
-  <p>Volta has two parts, and it always tells you which one answered.</p>
-  <ul><li><b>Built-in analysis (not AI).</b> The quick buttons, site rankings, circled sites, build comments and daily debriefs come from the game’s own simulation maths. They are the same every time for the same city.</li>
-  <li><b>Generative AI answers.</b> When ENERGIA runs inside Claude, questions you type are answered by Claude, a large language model. Those answers are labelled “AI-generated”. Anywhere else, or with AI switched off, Volta answers from its built-in rules instead.</li></ul>
-  <p><b>What is sent:</b> only your question and a summary of the game (city climate, demand, what you have built, the forecast and scores). No name, account or personal data. There are no API keys in the code.</p>
-  <p><b>Its limits:</b> AI can sound confident and still be wrong, and it can oversimplify. Game costs and outputs are illustrative, not real prices. Check important facts in the Energy Academy or a trusted source. Volta is told to treat every technology even-handedly and to stay on topic.</p>
-  <label class="toggle"><input type="checkbox" id="aiToggle" ${aiOn ? 'checked' : ''} ${sampleFn ? '' : 'disabled'}> Use AI answers for typed questions${sampleFn ? '' : ' (not available here)'}</label>
+    modal(`<h2>How Volta works</h2>
+  <p>Volta is a rule-based grid companion. Every message comes from the game’s own simulation maths, not from a generative AI model.</p>
+  <ul><li><b>Quick buttons.</b> Analyse the city, What should I build?, Build me a starter grid, Show best sites and Explain my grid read the live game state and answer from the simulation.</li>
+  <li><b>Site rankings and circles</b> score every tile for sun, wind, water, heat and fuel.</li>
+  <li><b>Build comments and daily debriefs</b> explain what each producer did and why the day went the way it did.</li></ul>
+  <p>Because it is built-in, Volta gives the same advice every time for the same city, works offline and sends nothing anywhere. There are no API keys in the code.</p>
+  <p><b>Its limits:</b> Game costs and outputs are illustrative, not real prices. Check important facts in the Energy Academy or a trusted source.</p>
   <div class="btns"><button class="btn primary" id="mOk">Back to the game</button></div>`);
     $('mOk').onclick = closeModal;
-    $('aiToggle').onchange = e => {
-      aiOn = e.target.checked;
-      store.set('energia-ai', aiOn ? 'on' : 'off');
-      aiStatus();
-    };
   };
-  function gameContext() {
-    const c = S.city,
-      p = S.proj,
-      rows = suitability();
-    return JSON.stringify({
-      city: {
-        name: c.name,
-        climate: c.climate,
-        population: c.pop,
-        coast: c.coast,
-        volcanic: c.volcanic,
-        peakDemandMW: Math.round(p.peakDemand),
-        cleanTargetPct: c.cleanTarget
-      },
-      mode: S.sandbox
-        ? 'sandbox (free play: unlimited money, cannot lose, no day limit, all producers, player picks the weather)'
-        : S.hard
-          ? 'meltdown (hardest: endless, advanced rules, rising threat level, random plant breakdowns, harsher events)'
-          : S.endless
-            ? 'endless (advanced rules, no day limit)'
-            : S.mode,
-      meltdown: S.hard
-        ? {
-            threatLevel: threatTier(c, S.day),
-            score: S.score,
-            ifBiggestPlantTripsReliabilityPct: S.projN1 ? +(S.projN1.reliability * 100).toFixed(1) : null
-          }
-        : undefined,
-      day: S.day,
-      of: S.endless ? null : c.days,
-      fundsM: Math.round(S.funds),
-      approvalPct: Math.round(S.approval),
-      forecast: { today: c.forecast[S.day], next: c.forecast.slice(S.day + 1, S.day + 4) },
-      cityEvents: c.events.map(e => ({ day: e.day, title: e.title, effect: e.text })),
-      resources: rows.map(r => ({
-        tech: r.k,
-        bestSiteRatingPct: Math.round(r.q * 100),
-        valueScore: Math.round(r.score * 100)
-      })),
-      built: Object.fromEntries(ALL_TECH.map(k => [k, S.b.filter(b => b.key === k).length]).filter(x => x[1])),
-      environment: {
-        airQuality: Math.round(S.proj.air),
-        habitat: Math.round(habitat()),
-        score: Math.round(envScore(S.proj)),
-        coolingWaterML: +S.proj.waterML.toFixed(1)
-      },
-      projection: {
-        reliabilityPct: +(p.reliability * 100).toFixed(1),
-        cleanPct: Math.round(p.cleanShare * 100),
-        shortHours: p.hours.filter(h => h.unmet > 1).map(h => h.h),
-        curtailedMWh: Math.round(p.curtailed),
-        netM: Math.round(p.net)
-      },
-      lastDay: S.results.length
-        ? { reliabilityPct: +(S.results.at(-1).reliability * 100).toFixed(1), weather: S.results.at(-1).weather }
-        : null,
-      available: techList().map(k => ({
-        tech: k,
-        name: TECH[k].name,
-        costM: TECH[k].cost,
-        capMW: TECH[k].cap,
-        placement: TECH[k].terrain,
-        smokePerMWh: TECH[k].air,
-        habitatCost: TECH[k].habitat,
-        impact: TECH[k].impact
-      }))
-    });
-  }
-  async function ask(q) {
-    say(`<p>${esc(q)}</p>`, true);
-    if (!sampleFn || !aiOn) {
-      say(localAnswer(q) + '<span class="aitag">Built-in answer from the game’s simulation</span>');
-      return;
-    }
-    const el = say('<p>Thinking…</p>');
-    document.querySelector('.volta').classList.add('thinking');
-    const prompt = `You are Volta, the friendly AI grid companion inside ENERGIA, an educational energy-strategy game. The player builds power producers on a generated city map and runs simulated days. Answer the player's question in plain, encouraging language, at most 110 words, using the game numbers below where useful. Explain the energy reasoning, then give one concrete next step (which producer, why, where). Game values are illustrative; real-world facts should be accurate. Treat every technology even-handedly, including nuclear: give its real advantages and drawbacks without exaggerating either. If the question is unrelated to energy or the game, answer briefly and steer back. If you are unsure of a real-world fact, say so rather than guess. Never ask for or repeat personal information. Plain text only, no markdown headings.\n\nGAME STATE (JSON): ${gameContext()}\n\nPLAYER QUESTION: ${q}`;
-    try {
-      const r = await sampleFn(prompt, {
-        modelTier: 'quick',
-        cache: false,
-        onText: ({ text }) => {
-          el.innerHTML = '<p>' + esc(text).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>') + '</p>';
-          log.scrollTop = log.scrollHeight;
-        }
-      });
-      el.innerHTML =
-        '<p>' +
-        esc(r.text).replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>') +
-        '</p><span class="aitag">AI-generated by Claude · can be wrong, check key facts in the Academy</span>';
-    } catch (e) {
-      if (e && e.code === 'not_granted') {
-        sampleFn = null;
-        $('voltaStatus').textContent = 'Your grid companion';
-      }
-      el.innerHTML = localAnswer(q) + '<span class="aitag">Built-in answer (AI was unavailable)</span>';
-    }
-    document.querySelector('.volta').classList.remove('thinking');
-    log.scrollTop = log.scrollHeight;
-  }
-  $('askForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const q = $('askIn').value.trim();
-    if (!q) return;
-    $('askIn').value = '';
-    ask(q);
-  });
   $('quick').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || !b.dataset.q || !S.city) return;
@@ -2300,7 +2140,7 @@
       t: 'Volta, your grid companion',
       b: () => `<p>Volta reads the city, watches your grid and explains what is going on. Its messages appear here.</p>
       <ul><li><b>Analyse the city</b>: a full survey of the climate, resources and the best producers for this map.</li><li><b>What should I build?</b>: one specific recommendation for right now, with the best sites circled on the map.</li><li><b>Show best sites</b>: circles the top tiles for the card you are holding.</li><li><b>Explain my grid</b>: how your current mix performs and where it is weak.</li><li><b>Build me a starter grid</b>: on day 1, places a sensible first grid for you.</li></ul><p><b>Show best sites</b> and <b>Explain my grid</b> sit behind <b>More…</b> to keep things tidy.</p>
-      <p>Type any question in the box, such as “why is nuclear expensive?” or “what happens on a calm day?”. ${'<b>How Volta uses AI</b> explains when answers come from Claude and when they come from Volta’s built-in rules.'}</p>`
+      <p><b>How Volta works</b> explains where its advice comes from.</p>`
     },
     {
       ch: 'Checking your plan',
