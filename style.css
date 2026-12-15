@@ -469,14 +469,6 @@ h2 {
 .avatar path {
   fill: var(--accent);
 }
-.volta.thinking .avatar svg {
-  animation: pulse 1s infinite;
-}
-@keyframes pulse {
-  50% {
-    transform: scale(0.9);
-  }
-}
 .log {
   max-height: 290px;
   min-height: 120px;
@@ -549,27 +541,6 @@ h2 {
 }
 .quick button:hover {
   border-color: var(--sea);
-}
-.ask {
-  display: flex;
-  gap: 6px;
-}
-.ask input {
-  flex: 1;
-  font-size: 16px;
-  border: 1px solid var(--line);
-  background: var(--panel2);
-  border-radius: 10px;
-  padding: 0 12px;
-  min-height: 44px;
-}
-.ask button {
-  background: var(--rail);
-  color: #fff;
-  border: 0;
-  border-radius: 10px;
-  padding: 0 16px;
-  font-weight: 700;
 }
 
 /* chart */
@@ -1218,12 +1189,6 @@ h2 {
   font-size: 12.5px;
   font-weight: 600;
 }
-.aitag {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
 .sdgcard {
   display: grid;
   gap: 8px;
@@ -1256,17 +1221,6 @@ h2 {
   display: block;
   height: 100%;
   background: #f9b31a;
-}
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  margin: 10px 0;
-}
-.toggle input {
-  width: 22px;
-  height: 22px;
 }
 #map:focus-visible {
   outline: 3px solid var(--accent);
