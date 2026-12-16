@@ -257,6 +257,54 @@ h2 {
   background: var(--accent);
   color: var(--accent-ink);
 }
+/* the big 2D/3D button in the map's top-right corner */
+.view3d {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 700 15px var(--hd);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.view3d svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+.view3d:hover {
+  filter: brightness(1.08);
+}
+.view3d .vshort {
+  display: none;
+}
+@media (max-width: 700px) {
+  .view3d {
+    top: 8px;
+    right: 8px;
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .view3d .vlong {
+    display: none;
+  }
+  .view3d .vshort {
+    display: inline;
+  }
+}
+.mapwrap.iso .view3d {
+  background: rgba(8, 20, 28, 0.78);
+  border-color: rgba(255, 255, 255, 0.6);
+}
 /* turn and zoom buttons over the 3D map */
 .isoctl {
   position: absolute;

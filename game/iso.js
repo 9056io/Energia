@@ -694,6 +694,8 @@ function setView(three) {
     b.setAttribute('aria-pressed', on);
   });
   $('isoCtl').hidden = !VIEW.three;
+  $('view3dBtn').querySelector('.vlong').textContent = VIEW.three ? 'Back to 2D' : 'View in 3D';
+  $('view3dBtn').querySelector('.vshort').textContent = VIEW.three ? '2D' : '3D';
   wrap.classList.toggle('iso', VIEW.three);
   VIEW.bounds = null;
   VIEW.sig = '';
@@ -706,6 +708,10 @@ $('viewToggle').addEventListener('click', e => {
   if (b.dataset.view === '3d' && S.editing) setEditing(false); // the map editor paints in 2D
   setView(b.dataset.view === '3d');
 });
+$('view3dBtn').onclick = () => {
+  if (!VIEW.three && S.editing) setEditing(false);
+  setView(!VIEW.three);
+};
 $('isoCtl').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || !S.city) return;
