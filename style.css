@@ -17,8 +17,10 @@ TYPE   — Chakra Petch for titles and readouts, Manrope for text. LAYOUT — ma
   --rail2: #0a2f42;
   --accent: #ff6b2c;
   --accent-ink: #ffffff;
-  --good: #2f9e63;
-  --bad: #d9473a;
+  --good: light-dark(#23804f, #3fbf7f);
+  --bad: light-dark(#c63a2d, #ff6f61);
+  /* orange for small text: the bright brand orange is too faint to read as text on light panels */
+  --accent-text: light-dark(#c2410c, #ff8a50);
   --sea: #1f6f98;
   --hd: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
   --bd: 'Manrope', ui-sans-serif, system-ui, sans-serif;
@@ -143,7 +145,7 @@ h2 {
   height: 100%;
   background: var(--accent);
   border-radius: 2px;
-  transition: width 0.4s;
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .topbtns {
   display: flex;
@@ -470,7 +472,7 @@ h2 {
   fill: var(--accent);
 }
 .log {
-  max-height: 290px;
+  max-height: 230px;
   min-height: 120px;
   overflow-y: auto;
   display: flex;
@@ -760,6 +762,7 @@ h2 {
   gap: 12px;
 }
 .mode {
+  position: relative;
   text-align: left;
   border: 2px solid var(--line);
   background: var(--panel2);
@@ -780,7 +783,7 @@ h2 {
   border-color: var(--accent);
 }
 .mode[data-mode='advanced'] b {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .seedrow {
   display: flex;
@@ -1049,9 +1052,11 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-top: 10px;
 }
 .coach .btns span {
+  flex: 1;
   font-size: 12.5px;
   color: #a9c6d2;
 }
@@ -1153,9 +1158,12 @@ h2 {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::before,
+  ::after {
     transition: none !important;
     animation: none !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -1282,7 +1290,7 @@ h2 {
 }
 .quick #starterBtn {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pop {
   animation: pop 0.45s ease-out;
@@ -1548,25 +1556,6 @@ h2 {
 .coach .tourtech li {
   font-size: 13.5px;
 }
-.coach .tnever {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-  color: #cfe3ea;
-  margin-top: 6px;
-}
-.coach .tnever input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-.coach .btns {
-  gap: 8px;
-}
-.coach .btns span {
-  flex: 1;
-}
 .coach .back {
   background: rgba(255, 255, 255, 0.14);
 }
@@ -1578,11 +1567,6 @@ h2 {
 }
 .tourshade[hidden] {
   display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .coach .tbar em {
-    transition: none;
-  }
 }
 @media (max-width: 700px) {
   /* phones: dock the tutorial card to the bottom so the highlighted part stays visible above it */
@@ -1606,9 +1590,6 @@ h2 {
 .order b {
   color: var(--ink, inherit);
 }
-.mode {
-  position: relative;
-}
 .mode .step {
   align-self: flex-start;
   font: 700 12px var(--hd);
@@ -1630,7 +1611,7 @@ h2 {
 }
 .mode.next .step::after {
   content: ' · Up next';
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .mode[data-mode='endless'].next .step::after,
 .mode[data-mode='meltdown'].next .step::after {
@@ -1860,9 +1841,6 @@ canvas.painting {
 .quick.open .extra {
   display: inline-flex;
   align-items: center;
-}
-.log {
-  max-height: 230px;
 }
 .goals {
   padding: 0;
@@ -2097,9 +2075,6 @@ canvas.painting {
   z-index: 90;
   pointer-events: none;
 }
-.meter.appr em {
-  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
 @media (prefers-reduced-motion: no-preference) {
   /* header numbers flash when they change */
   .meter b {
@@ -2332,5 +2307,181 @@ canvas.painting {
     50% {
       opacity: 0.6;
     }
+  }
+}
+
+/* phones held sideways: the screen is short, so the producer cards sit beside the map instead of below it.
+   That way the map fits on screen and a card can be dragged straight onto a tile. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .top {
+    position: static;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    gap: 10px;
+  }
+  .meter {
+    padding: 3px 9px;
+  }
+  .meter b {
+    font-size: 15px;
+  }
+  .stage {
+    position: static;
+    display: grid;
+    grid-template-columns: auto minmax(150px, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'next next'
+      'tools tools'
+      'map head'
+      'map tray';
+    gap: 8px 10px;
+    align-items: start;
+  }
+  .nextstep {
+    grid-area: next;
+  }
+  .maptools {
+    grid-area: tools;
+  }
+  .mapwrap {
+    grid-area: map;
+    /* as big as fits: the width left beside the cards, or the screen height (less the layer buttons) at 32:20 */
+    width: min(calc(100vw - 210px), calc((100svh - 70px) * 1.6));
+  }
+  .trayhead {
+    grid-area: head;
+  }
+  .trayhead p {
+    display: none;
+  }
+  .tray,
+  .editor {
+    grid-area: tray;
+  }
+  .tray {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(100svh - 70px);
+    overflow-y: auto;
+  }
+}
+
+/* first-day guide: Volta points at one thing at a time; nothing is dimmed or blocked */
+.fdguide {
+  position: fixed;
+  z-index: 55;
+  width: min(330px, calc(100vw - 16px));
+  background: var(--rail);
+  color: #fff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  line-height: 1.45;
+  animation: fdIn 0.25s ease-out;
+}
+.fdguide[hidden] {
+  display: none;
+}
+.fdguide .fdhead {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.fdguide .avatar svg {
+  width: 36px;
+  height: 36px;
+}
+.fdguide .avatar circle {
+  fill: #fff;
+}
+.fdguide .fdhead span {
+  display: block;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f9b31a;
+  font-weight: 700;
+}
+.fdguide .fdhead b {
+  display: block;
+  font: 600 17px var(--hd);
+}
+.fdguide .fdbody p {
+  margin: 0 0 6px;
+}
+.fdguide .fdbody b {
+  color: #ffd9a8;
+}
+.fdguide .btns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.fdguide .btns span {
+  flex: 1;
+}
+.fdguide .btns em {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: #a9c6d2;
+}
+.fdguide button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+.fdguide #fdNext {
+  margin-left: auto;
+}
+.fdguide .skip {
+  background: transparent;
+  color: #cfe3ea;
+  text-decoration: underline;
+  padding: 0 4px;
+}
+.fdhl {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 12px;
+  animation: fdPulse 1.6s ease-in-out infinite;
+}
+@keyframes fdIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes fdPulse {
+  50% {
+    outline-color: rgba(255, 107, 44, 0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fdguide,
+  .fdhl {
+    animation: none;
+  }
+}
+@media (max-width: 700px) {
+  /* phones: dock to the bottom so the part being pointed at stays visible above it */
+  .fdguide {
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: 8px;
+    width: auto;
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+  /* keep it short on small screens: just the first tip */
+  .fdguide .fdbody p + p {
+    display: none;
   }
 }
