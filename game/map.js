@@ -2,9 +2,10 @@
 'use strict';
 /* ---------- canvas sizing & caches ---------- */
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = wrap.clientWidth,
     h = wrap.clientHeight;
+  // sharp on retina screens, but capped at about 1.2 million pixels so big tablets don't redraw a huge canvas
+  dpr = Math.max(1, Math.min(2, qualityCap, window.devicePixelRatio || 1, Math.sqrt(1.2e6 / Math.max(1, w * h))));
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   tileS = canvas.width / MAP_W;
@@ -12,6 +13,8 @@ function resize() {
 }
 function rebuildCaches() {
   if (!S.city) return;
+  cacheGen++;
+  coveredDrawn = false;
   terrainCache = document.createElement('canvas');
   terrainCache.width = canvas.width;
   terrainCache.height = canvas.height;
@@ -121,32 +124,72 @@ function envScore(r) {
 }
 
 /* ---------- drawing ---------- */
+// true while a full-screen panel (title, academy, report) hides the map behind it
+function mapCovered() {
+  return !$('title').hidden || !$('academy').hidden || !$('modal').hidden;
+}
+// if the map keeps missing its frame budget, drop to a lower pixel density (never below 1x)
+function trackFrame(ms) {
+  const gap = ms - lastDraw;
+  lastDraw = ms;
+  if (gap <= 0 || gap > 250) return; // a paused tab or a one-off stall, not steady slowness
+  perfSum += gap;
+  if (++perfN < 90) return;
+  const avg = perfSum / perfN;
+  perfN = perfSum = 0;
+  if (avg > 20 && dpr > 1) {
+    qualityCap = Math.max(1, dpr - 0.5);
+    resize();
+  }
+}
+function drawPlacement(key, s) {
+  const sig = key + '|' + cacheGen + '|' + S.b.map(b => b.id).join(',');
+  if (sig !== placeSig || !placeCache) {
+    placeSig = sig;
+    placeCache = placeCache || document.createElement('canvas');
+    placeCache.width = canvas.width;
+    placeCache.height = canvas.height;
+    const g = placeCache.getContext('2d');
+    for (const t of S.city.tiles) {
+      const ok = canPlace(S.city, key, t).ok;
+      g.fillStyle = ok ? `rgba(80,230,140,${0.18 + 0.5 * siteQuality(key, t) * 0.6})` : 'rgba(10,20,30,.35)';
+      g.fillRect(t.x * s, t.y * s, s, s);
+      if (ok) {
+        g.strokeStyle = 'rgba(255,255,255,.55)';
+        g.lineWidth = 1;
+        g.strokeRect(t.x * s + 0.5, t.y * s + 0.5, s - 1, s - 1);
+      }
+    }
+  }
+  ctx.drawImage(placeCache, 0, 0);
+}
 function frame(ms) {
-  const time = ms / 1000;
-  if (!S.city) {
-    requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
+  if (!S.city || !terrainCache) return;
+  // nothing to see: skip the work, and leave the pacing stats alone
+  if (!mapVisible || document.hidden) {
+    lastDraw = 0;
     return;
   }
+  if (mapCovered()) {
+    lastDraw = 0;
+    if (coveredDrawn) return;
+    coveredDrawn = true;
+  } else {
+    coveredDrawn = false;
+    trackFrame(ms);
+  }
+  const motion = !RM.matches,
+    // reduced motion: freeze the map's moving parts (turbines, smoke, power flow, pulses) in place
+    time = motion ? ms / 1000 : 0;
   const s = tileS;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(terrainCache, 0, 0);
   if (overlayCache) ctx.drawImage(overlayCache, 0, 0);
-  const motion = !RM.matches,
-    wxId = S.city.forecast[S.day] || 'clear';
+  const wxId = S.city.forecast[S.day] || 'clear';
   if (motion && S.layer === 'none') drawWaterGlints(time, s);
   const key = S.drag?.key || S.armed;
-  if (key) {
-    for (const t of S.city.tiles) {
-      const ok = canPlace(S.city, key, t).ok;
-      ctx.fillStyle = ok ? `rgba(80,230,140,${0.18 + 0.5 * siteQuality(key, t) * 0.6})` : 'rgba(10,20,30,.35)';
-      ctx.fillRect(t.x * s, t.y * s, s, s);
-      if (ok) {
-        ctx.strokeStyle = 'rgba(255,255,255,.55)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(t.x * s + 0.5, t.y * s + 0.5, s - 1, s - 1);
-      }
-    }
-  }
+  if (key) drawPlacement(key, s);
   // night & blackout
   const h = S.hour,
     dark = S.running ? Math.max(0, 1 - Math.min(1, sunShape(h) * 2.2)) : 0;
@@ -299,7 +342,7 @@ function frame(ms) {
       ctx.arc(b.x * s + s / 2, b.y * s + s / 2, s * 0.7, 0, 7);
       ctx.fill();
     }
-    const age = (ms - (b.t0 || 0)) / 350;
+    const age = motion ? (ms - (b.t0 || 0)) / 350 : 1;
     if (age < 1) {
       const k = 0.4 + 0.6 * (1 - (1 - age) ** 3) + Math.sin(age * Math.PI) * 0.12;
       ctx.save();
@@ -393,5 +436,4 @@ function frame(ms) {
     ctx.fillText(f.text, f.x * s + s / 2, f.y * s - k * s * 1.4);
   }
   ctx.globalAlpha = 1;
-  requestAnimationFrame(frame);
 }

@@ -81,7 +81,9 @@ function renderAcademy() {
     g = cv.getContext('2d');
   // the ground behind the picture: sea, river, volcanic rock, sand or grass
   const terr = { offshore: '#3a86ad', hydro: '#3b8fc4', geothermal: '#b5683f', solar: '#e3c589' }[ch.tech] || '#9cc27a';
-  const loop = ms => {
+  const loop = now => {
+    // reduced motion: one still picture instead of a looping animation
+    const ms = RM.matches ? 0 : now;
     g.fillStyle = terr;
     g.fillRect(0, 0, 400, 320);
     if (ch.tech) drawSprite(g, ch.tech, 60, 20, 280, ms / 1000, 0.8, (Math.sin(ms / 1500) + 1) / 2);
@@ -90,7 +92,7 @@ function renderAcademy() {
         drawSprite(g, k, 20 + (i % 2) * 190, 10 + (i >> 1) * 150, 150, ms / 1000, 0.8, 0.6)
       );
     }
-    acAnim = requestAnimationFrame(loop);
+    if (!RM.matches) acAnim = requestAnimationFrame(loop);
   };
   acAnim = requestAnimationFrame(loop);
 }

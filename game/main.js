@@ -311,6 +311,9 @@ const ro = new ResizeObserver(() => {
   }
 });
 ro.observe(wrap);
+// stop drawing the map while it is scrolled off screen (phones scroll down to the chart and Volta)
+if ('IntersectionObserver' in window)
+  new IntersectionObserver(es => (mapVisible = es[es.length - 1].isIntersecting)).observe(wrap);
 document.querySelector('.volta').id = 'volta-card';
 document.querySelector('.runcard').id = 'run-card';
 

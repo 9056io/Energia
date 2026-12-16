@@ -94,6 +94,19 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)');
 let fxWater = [],
   cloudSprite = null,
   ghosts = [];
+// performance on phones and slow laptops:
+// - qualityCap lowers the map's pixel density if frames keep running slow
+// - placeCache keeps the green "you can build here" tiles so they aren't recomputed every frame
+// - the map stops redrawing while it is scrolled out of view or covered by a full-screen panel
+let qualityCap = 2,
+  cacheGen = 0,
+  placeCache = null,
+  placeSig = '',
+  mapVisible = true,
+  coveredDrawn = false,
+  perfN = 0,
+  perfSum = 0,
+  lastDraw = 0;
 
 /* ---------- sound (WebAudio, no files) ---------- */
 let actx = null,
