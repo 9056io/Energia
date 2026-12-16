@@ -2376,3 +2376,123 @@ canvas.painting {
     overflow-y: auto;
   }
 }
+
+/* first-day guide: Volta points at one thing at a time; nothing is dimmed or blocked */
+.fdguide {
+  position: fixed;
+  z-index: 55;
+  width: min(330px, calc(100vw - 16px));
+  background: var(--rail);
+  color: #fff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  line-height: 1.45;
+  animation: fdIn 0.25s ease-out;
+}
+.fdguide[hidden] {
+  display: none;
+}
+.fdguide .fdhead {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.fdguide .avatar svg {
+  width: 36px;
+  height: 36px;
+}
+.fdguide .avatar circle {
+  fill: #fff;
+}
+.fdguide .fdhead span {
+  display: block;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f9b31a;
+  font-weight: 700;
+}
+.fdguide .fdhead b {
+  display: block;
+  font: 600 17px var(--hd);
+}
+.fdguide .fdbody p {
+  margin: 0 0 6px;
+}
+.fdguide .fdbody b {
+  color: #ffd9a8;
+}
+.fdguide .btns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.fdguide .btns span {
+  flex: 1;
+}
+.fdguide .btns em {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: #a9c6d2;
+}
+.fdguide button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+.fdguide #fdNext {
+  margin-left: auto;
+}
+.fdguide .skip {
+  background: transparent;
+  color: #cfe3ea;
+  text-decoration: underline;
+  padding: 0 4px;
+}
+.fdhl {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 12px;
+  animation: fdPulse 1.6s ease-in-out infinite;
+}
+@keyframes fdIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes fdPulse {
+  50% {
+    outline-color: rgba(255, 107, 44, 0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fdguide,
+  .fdhl {
+    animation: none;
+  }
+}
+@media (max-width: 700px) {
+  /* phones: dock to the bottom so the part being pointed at stays visible above it */
+  .fdguide {
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: 8px;
+    width: auto;
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+  /* keep it short on small screens: just the first tip */
+  .fdguide .fdbody p + p {
+    display: none;
+  }
+}

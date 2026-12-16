@@ -14,6 +14,7 @@ function runDay() {
   }
   S.running = true;
   $('runBtn').disabled = true;
+  fdSync();
   document.querySelectorAll('.pcard').forEach(c => (c.disabled = true));
   const trips = rollTrips(S.city, S.b, S.day);
   const res = simulateDay(S.city, S.b, S.day, S.city.forecast[S.day], trips);
@@ -121,6 +122,7 @@ function dayReport(r, deb) {
   $('mOk').onclick = () => {
     closeModal();
     dayBanner();
+    if (FD.at === 'watch') setTimeout(() => fdGo('done'), 700);
   };
 }
 function sdgCard(t) {
@@ -216,6 +218,7 @@ function failReason() {
   return '';
 }
 function endGame() {
+  fdEnd(true);
   if (S.results.length && !S.sandbox) markPlayed();
   const t = totals(),
     g = grade(t, S.city);

@@ -64,6 +64,7 @@ function update() {
   if ($('starterBtn')) $('starterBtn').hidden = !(S.day === 1 && !S.b.length);
   project();
   setTimeout(nextStep, 0);
+  setTimeout(fdSync, 0);
   // how hard each burning plant runs today, for the smog drawn on the map
   const mwh = unitMWh(S.proj);
   S.smog = new Map(S.b.filter(b => TECH[b.key].air).map(b => [b.id, (mwh[b.id] || 0) / 24 / TECH[b.key].cap]));

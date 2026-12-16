@@ -1,8 +1,8 @@
 /* ENERGIA: the guided tutorial. */
 'use strict';
 /* ---------- guided tutorial ----------
-   Starts by itself when a game begins (until the player ticks "Don't show this again" or finishes it),
-   and can be replayed any time from the Tutorial button or How to play. Each step spotlights one part
+   Opens from the Tutorial button, How to play, or the first-day guide's "Full tour instead". (New players
+   get the short first-day guide in firstday.js instead of this tour.) Each step spotlights one part
    of the screen. Steps with a `when` test only appear in the modes they apply to. */
 const meterOf = id => $(id) && $(id).closest('.meter');
 const TOUR = [
@@ -203,6 +203,8 @@ let tourAt = -1,
   tourAfter = null;
 const tourOn = () => tourAt >= 0;
 function startTour(after) {
+  FD.after = null;
+  fdEnd(false);
   closeModal();
   closeInspect();
   tourSteps = TOUR_STEPS();

@@ -96,12 +96,16 @@ function renderAcademy() {
   };
   acAnim = requestAnimationFrame(loop);
 }
+let acAfter = null; // runs once the opening Academy closes (the first-day guide waits for it)
 function closeAcademy() {
   cancelAnimationFrame(acAnim);
   $('academy').hidden = true;
   if ($('academy').dataset.starting === '1') {
     $('academy').dataset.starting = '';
     say('<p>Academy done. Every producer is now in your tray. Tap a chapter any time from the Academy button.</p>');
+    const next = acAfter;
+    acAfter = null;
+    if (next) setTimeout(next, 300);
   }
 }
 $('acClose').onclick = closeAcademy;

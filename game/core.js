@@ -1,4 +1,4 @@
-/* ENERGIA game interface, part 1 of 11: shared state and small helpers.
+/* ENERGIA game interface: shared state and small helpers.
  *
  * The interface is split over the files in game/, loaded in order by index.html after data.js, engine.js,
  * sprites.js and mapimport.js. They share one global scope, so a later file can use anything defined earlier.
@@ -11,6 +11,7 @@
  *   volta.js     Volta, the rule-based grid companion
  *   academy.js   the Energy Academy
  *   tutorial.js  the guided tutorial
+ *   firstday.js  Volta's short first-day guide for new players
  *   editor.js    the Sandbox map editor
  *   import.js    importing a real place from OpenStreetMap, or a picture of a map
  *   main.js      save and resume, starting a game, the title screen, menus and keyboard shortcuts

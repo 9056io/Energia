@@ -132,6 +132,8 @@ $('layers').addEventListener('click', e => {
   if (b) setLayer(b.dataset.layer);
 });
 function showTitle() {
+  FD.after = null;
+  fdEnd(false);
   renderAchRow();
   refreshContinue();
   showBests();
@@ -156,11 +158,15 @@ document.querySelectorAll('.mode').forEach(
         );
       S.playing = true;
       saveGame();
-      // the tutorial starts by itself until it has been finished or switched off; Advanced games open the Academy after it
+      // new players get Volta's short first-day guide (the full screen tour stays in Menu › Tutorial) until they
+      // finish or skip it. Advanced games open the Academy first, and the guide follows when it closes.
       const academy =
         mode === 'advanced' && !sandbox && (!endless || !acDone().length) ? () => openAcademy(0, true) : null;
-      if (!store.get('energia-coach')) setTimeout(() => startTour(academy), 350);
-      else if (academy) academy();
+      const guide = !store.get('energia-firstday') && !store.get('energia-coach') ? () => startFirstDay() : null;
+      if (academy) {
+        acAfter = guide;
+        academy();
+      } else if (guide) setTimeout(guide, 350);
     })
 );
 $('runBtn').onclick = runDay;
@@ -253,12 +259,17 @@ $('helpBtn').onclick = () => {
 <p><b>Recommended order:</b> play <b>Basic</b> first to learn the loop, then <b>Advanced</b> for all ten producers, then <b>Endless</b> to see how long you can last, and finally <b>Meltdown</b>, the hardest test. Every mode is always open, and the title screen marks the one to try next.</p>
 <p><b>Sandbox Mode</b> is free play outside that order: unlimited money, every producer, no losing, no day limit and a menu to pick today’s weather. Press <b>Edit map</b> to paint your own terrain, water, towns and sun or wind zones, or import a real place from OpenStreetMap: search for a town, frame it, and its coastline, water, parks, streets, summits and real power plants become your map. You can touch up the result with the brushes. Use it to test ideas. Sandbox games don’t count towards best scores or achievements.</p>
 <p>Win by keeping reliability above 97%, reaching the clean-energy target and keeping the public on side for ten days. In Endless Mode there is no finish line: survive as many days as you can, then retire to see your score. Meltdown Mode is the hardest: Endless with a rising threat level, random plant breakdowns, harsher events, less money and a points score. Tap any building to sell it, with a full refund on the day it was built.</p>
-<div class="btns"><button class="btn" id="mTour">Replay the tutorial</button><button class="btn primary" id="mOk">Back to the map</button></div>`);
+<div class="btns">${S.city && S.day === 1 && !S.results.length && !S.over && !fdOn() ? '<button class="btn" id="mFirst">Walk me through day 1</button>' : ''}<button class="btn" id="mTour">Replay the tutorial</button><button class="btn primary" id="mOk">Back to the map</button></div>`);
   $('mOk').onclick = closeModal;
   if ($('mTour'))
     $('mTour').onclick = () => {
       closeModal();
       startTour();
+    };
+  if ($('mFirst'))
+    $('mFirst').onclick = () => {
+      closeModal();
+      startFirstDay();
     };
 };
 document.addEventListener('keydown', e => {
