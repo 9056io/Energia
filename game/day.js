@@ -102,7 +102,7 @@ function dayReport(r, deb) {
   <div class="rgrid">
     <div class="stat"><span>Reliability</span><b class="${r.reliability >= 0.97 ? 'good' : 'bad'}">${pct1(r.reliability)}</b></div>
     <div class="stat"><span>Clean share</span><b>${pct(r.cleanShare)}</b></div>
-    <div class="stat"><span>Approval</span><b class="${r.dA >= 0 ? 'good' : 'bad'}">${r.dA >= 0 ? '+' : ''}${r.dA.toFixed(1)}</b></div>
+    <div class="stat"><span>Approval</span><b class="${r.dA >= 0 ? 'good' : 'bad'}">${r.dA >= 0 ? '+' : '−'}${Math.abs(r.dA).toFixed(1)}</b></div>
     <div class="stat"><span>Air quality</span><b class="${r.air >= 70 ? 'good' : r.air < 50 ? 'bad' : ''}">${Math.round(r.air)}/100</b></div>
     <div class="stat"><span>Habitat</span><b>${Math.round(habitat())}/100</b></div>
     <div class="stat"><span>CO₂</span><b>${fmt(r.co2)} t</b></div>
@@ -291,6 +291,7 @@ function endGame() {
 }
 function modal(html) {
   $('mcard').innerHTML = html;
+  $('modal').setAttribute('aria-label', $('mcard').querySelector('h2')?.textContent || 'ENERGIA');
   $('modal').hidden = false;
   $('mcard').querySelector('button.primary')?.focus();
 }
@@ -327,7 +328,8 @@ function unlock(id) {
   store.set('energia-ach', JSON.stringify(g));
   const a = ACH.find(x => x[0] === id);
   say(`<p><b>Achievement unlocked: ${esc(a[1])}.</b> ${esc(a[2])}.</p>`);
-  confetti(60);
+  // no confetti for simply finishing day 1: it is often a blackout day, and a party would send the wrong message
+  if (id !== 'first') confetti(60);
   sfx('event');
   renderAchRow();
   return true;

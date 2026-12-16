@@ -293,8 +293,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('menu').hidden) toggleMenu(false);
     else if (!$('academy').hidden) closeAcademy();
-    else if (!$('modal').hidden) closeModal();
-    else {
+    // Esc acts like the window's own close button, so a day report still moves on to planning the next day
+    else if (!$('modal').hidden) {
+      const close = $('mOk') || $('mStay');
+      if (close) close.click();
+      else closeModal();
+    } else {
       S.armed = null;
       refreshTray();
       closeInspect();

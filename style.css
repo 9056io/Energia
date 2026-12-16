@@ -17,8 +17,10 @@ TYPE   — Chakra Petch for titles and readouts, Manrope for text. LAYOUT — ma
   --rail2: #0a2f42;
   --accent: #ff6b2c;
   --accent-ink: #ffffff;
-  --good: #2f9e63;
-  --bad: #d9473a;
+  --good: light-dark(#23804f, #3fbf7f);
+  --bad: light-dark(#c63a2d, #ff6f61);
+  /* orange for small text: the bright brand orange is too faint to read as text on light panels */
+  --accent-text: light-dark(#c2410c, #ff8a50);
   --sea: #1f6f98;
   --hd: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
   --bd: 'Manrope', ui-sans-serif, system-ui, sans-serif;
@@ -781,7 +783,7 @@ h2 {
   border-color: var(--accent);
 }
 .mode[data-mode='advanced'] b {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .seedrow {
   display: flex;
@@ -1288,7 +1290,7 @@ h2 {
 }
 .quick #starterBtn {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pop {
   animation: pop 0.45s ease-out;
@@ -1554,19 +1556,6 @@ h2 {
 .coach .tourtech li {
   font-size: 13.5px;
 }
-.coach .tnever {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-  color: #cfe3ea;
-  margin-top: 6px;
-}
-.coach .tnever input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
 .coach .back {
   background: rgba(255, 255, 255, 0.14);
 }
@@ -1622,7 +1611,7 @@ h2 {
 }
 .mode.next .step::after {
   content: ' · Up next';
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .mode[data-mode='endless'].next .step::after,
 .mode[data-mode='meltdown'].next .step::after {

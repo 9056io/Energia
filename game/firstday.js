@@ -78,8 +78,11 @@ function fdRender() {
     if (!target.closest('.top')) {
       const r = target.getBoundingClientRect(),
         head = document.querySelector('.top').getBoundingClientRect().bottom + 8,
-        room = innerWidth <= 700 ? innerHeight * 0.55 : innerHeight;
-      if (r.top < head || r.bottom > room) window.scrollTo({ top: window.scrollY + r.top - head, behavior: 'smooth' });
+        // on phones the guide is docked to the bottom of the screen, so the target has to sit above it
+        room = innerWidth <= 700 ? el.getBoundingClientRect().top - 8 : innerHeight;
+      // scroll only as far as needed, so whatever sits above the target (the map, on phones) stays in view
+      const by = r.top < head ? r.top - head : r.bottom > room ? Math.min(r.top - head, r.bottom - room) : 0;
+      if (by) window.scrollTo({ top: window.scrollY + by, behavior: RM.matches ? 'auto' : 'smooth' });
     }
   }
   fdPlace(target);
@@ -113,7 +116,9 @@ function fdPlace(target) {
   }
   const r = (target || document.querySelector('.volta')).getBoundingClientRect();
   let x, y;
-  if (r.left - gap - w > 0) ((x = r.left - gap - w), (y = r.top));
+  // a wide target (the next-step banner) gets the card underneath it, clear of Run day and the chart
+  if (r.width > innerWidth / 2 && r.bottom + gap + h < innerHeight) ((x = r.left), (y = r.bottom + gap));
+  else if (r.left - gap - w > 0) ((x = r.left - gap - w), (y = r.top));
   else if (r.right + gap + w < innerWidth) ((x = r.right + gap), (y = r.top));
   else if (r.bottom + gap + h < innerHeight) ((x = r.left), (y = r.bottom + gap));
   else ((x = r.left), (y = r.top - gap - h));

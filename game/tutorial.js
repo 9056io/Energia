@@ -215,8 +215,9 @@ function endTour(finished) {
   const step = tourSteps[tourAt];
   step?.leave?.();
   document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl'));
-  const off = $('tNever') && $('tNever').checked;
-  if (finished || off) store.set('energia-coach', '1');
+  // the tour no longer opens by itself, so there is no "don't show again" box; finishing it still means
+  // the player has seen everything, and the first-day guide won't start for them
+  if (finished) store.set('energia-coach', '1');
   tourAt = -1;
   $('coach').hidden = true;
   $('tourShade').hidden = true;
@@ -227,7 +228,6 @@ function endTour(finished) {
 function showTourStep(i) {
   const prev = tourSteps[tourAt];
   if (i !== tourAt) prev?.leave?.();
-  const keepNever = $('tNever') ? $('tNever').checked : false;
   tourAt = i;
   const step = tourSteps[i],
     n = tourSteps.length;
@@ -239,7 +239,6 @@ function showTourStep(i) {
   $('tourShade').hidden = !!target;
   el.innerHTML = `<div class="tch">${esc(step.ch)} · step ${i + 1} of ${n}</div><i class="tbar"><em style="width:${((i + 1) / n) * 100}%"></em></i>
     <b>${step.t}</b><div class="tbody">${step.b()}</div>
-    <label class="tnever"><input type="checkbox" id="tNever" ${keepNever ? 'checked' : ''}/> Don’t show this tutorial again</label>
     <div class="btns"><button class="skip" id="cSkip">Skip tutorial</button><span></span>${i ? '<button class="back" id="cBack">Back</button>' : ''}<button id="cNext">${i === n - 1 ? 'Start playing' : 'Next'}</button></div>`;
   el.hidden = false;
   el.setAttribute('role', 'dialog');
