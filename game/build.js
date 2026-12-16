@@ -96,6 +96,7 @@ function dragCancel() {
   hideTip();
 }
 function tileFromClient(cx, cy) {
+  if (VIEW.three) return isoPick(cx, cy);
   const r = canvas.getBoundingClientRect();
   if (cx < r.left || cy < r.top || cx > r.right || cy > r.bottom) return null;
   const x = Math.floor(((cx - r.left) / r.width) * MAP_W),
@@ -160,7 +161,7 @@ function hideTip() {
   tip.hidden = true;
 }
 canvas.addEventListener('pointermove', e => {
-  if (S.drag || S.running) return;
+  if (S.drag || S.running || VIEW.pan?.moved || VIEW.pinch) return;
   if (e.pointerType === 'touch') return;
   const t = tileFromClient(e.clientX, e.clientY);
   S.hover = t;
@@ -173,7 +174,7 @@ canvas.addEventListener('pointerleave', () => {
   }
 });
 canvas.addEventListener('click', e => {
-  if (S.running || S.over) return;
+  if (isoSwallowClick() || S.running || S.over) return;
   const t = tileFromClient(e.clientX, e.clientY);
   if (!t) return;
   if (S.armed) {
@@ -197,7 +198,8 @@ canvas.addEventListener('keydown', e => {
     else inspectTile(S.hover);
   } else return;
   const r = canvas.getBoundingClientRect();
-  showTip(S.hover, r.left + ((S.hover.x + 0.5) * r.width) / MAP_W, r.top + ((S.hover.y + 0.5) * r.height) / MAP_H);
+  if (VIEW.three) showTip(S.hover, ...isoClientPos(S.hover));
+  else showTip(S.hover, r.left + ((S.hover.x + 0.5) * r.width) / MAP_W, r.top + ((S.hover.y + 0.5) * r.height) / MAP_H);
 });
 canvas.addEventListener('focus', () => {
   if (!S.city) return;

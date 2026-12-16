@@ -38,6 +38,7 @@ function renderEditor() {
 }
 function setEditing(on) {
   if (on && (S.running || S.over)) return;
+  if (on && VIEW.three) setView(false); // the map editor paints on the 2D map
   S.editing = on;
   $('editor').hidden = !on;
   $('tray').hidden = on;
