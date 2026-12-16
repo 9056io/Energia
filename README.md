@@ -34,7 +34,19 @@ Costs and outputs are illustrative game values. The Academy's real-world ranges 
 | `sprites.js` | Canvas drawing for terrain and every producer |
 | `mapimport.js` | Sandbox map import: turns OpenStreetMap data, or a map picture, into a game map (pure code, no network, unit-tested) |
 | `vendor/leaflet/` | Leaflet 1.9.4 map viewer (BSD-2-Clause), loaded only when the real-place importer opens |
-| `game.js` | The interface: map, drag and drop, panels, Volta, Academy, achievements, save and resume |
+| `game/` | The interface, in twelve files loaded in order (each starts with a note on what it holds): |
+| `game/core.js` | The game state `S`, formatting, saved settings, sound and small helpers |
+| `game/map.js` | The map canvas: terrain and overlay caches and the per-frame drawing |
+| `game/effects.js` | Map animations (weather, dust, sparks, birds), the day banner, confetti and weather icons |
+| `game/build.js` | The producer tray, drag and drop, keyboard building, the tooltip, building and selling |
+| `game/panels.js` | The projection and side panels: header meters, stats, chart, forecast and goals |
+| `game/day.js` | Running a day, the day report, the end of the game and achievements |
+| `game/volta.js` | Volta, the rule-based grid companion |
+| `game/academy.js` | The Energy Academy |
+| `game/tutorial.js` | The guided tutorial |
+| `game/editor.js` | The Sandbox map editor |
+| `game/import.js` | Importing a real place from OpenStreetMap, or a picture of a map |
+| `game/main.js` | Save and resume, starting a game, the title screen, menus and keyboard shortcuts |
 | `tests/engine.test.js` | Automated tests for the engine |
 
 Run the tests with Node 18 or newer: `node --test tests/engine.test.js` (or `npm test`). They check that city codes are deterministic and portable, energy balances in every hour, no producer exceeds its capacity, batteries stay within their limits, placement rules hold, heatwaves derate steam plants, Endless Mode keeps generating, Meltdown's threat level, breakdowns, events and points behave as described, and the scoring rewards clean, reliable grids.

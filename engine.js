@@ -190,34 +190,7 @@ function generateCity(seed, mode, endless = false, hard = false) {
       }
     }
   }
-  // distance to water (BFS)
-  const dist = pred => {
-    const d = tiles.map(t => (pred(t) ? 0 : 99)),
-      q = tiles.filter(pred);
-    while (q.length) {
-      const c = q.shift(),
-        dc = d[c.y * MAP_W + c.x];
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1]
-      ]) {
-        const n = T(c.x + dx, c.y + dy);
-        if (n && d[n.y * MAP_W + n.x] > dc + 1) {
-          d[n.y * MAP_W + n.x] = dc + 1;
-          q.push(n);
-        }
-      }
-    }
-    return d;
-  };
-  const seaD = dist(t => t.type === 'shallow' || t.type === 'deep'),
-    waterD = dist(t => WATERS.includes(t.type));
-  tiles.forEach((t, i) => {
-    t.seaD = seaD[i];
-    t.waterD = waterD[i];
-  });
+  setWaterDistances(tiles);
   // city placement
   let best = null,
     bs = -1;
@@ -262,14 +235,7 @@ function generateCity(seed, mode, endless = false, hard = false) {
     rateTile(t, C, coast !== 'none', T);
   }
   const cityTiles = tiles.filter(t => CITY.includes(t.type));
-  for (const t of tiles) {
-    let m = 99;
-    for (const c of cityTiles) {
-      const d = Math.hypot(c.x - t.x, c.y - t.y);
-      if (d < m) m = d;
-    }
-    t.cityD = m;
-  } // cached: used for line losses
+  setCityDistances(tiles, cityTiles);
   const ind = tiles.filter(t => t.type === 'industrial').length / Math.max(1, cityTiles.length);
   const peak = Math.round((pop / 1000) * 0.62 + ind * 120 + (C.cool + C.heat) * 200);
   const popPerTile = pop / Math.max(1, cityTiles.length);
@@ -406,17 +372,14 @@ function paintTile(t, type) {
   if (type === 'hotspot') t.heat = Math.max(t.heat || 0, 0.85);
   return true;
 }
-// Re-derive everything that depends on the terrain: water distances, resources, the city and its demand.
-function recomputeCity(city) {
-  const tiles = city.tiles,
-    T = (x, y) => tileAt(city, x, y),
-    C = CLIMATES[city.climate];
-  const N4 = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1]
-  ];
+const N4 = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+];
+// Each tile's step distance to the sea (seaD) and to any water (waterD), by breadth-first search
+function setWaterDistances(tiles) {
   const dist = pred => {
     const d = tiles.map(t => (pred(t) ? 0 : 99)),
       q = tiles.filter(pred);
@@ -424,10 +387,12 @@ function recomputeCity(city) {
       const c = q[i],
         dc = d[c.y * MAP_W + c.x];
       for (const [dx, dy] of N4) {
-        const n = T(c.x + dx, c.y + dy);
-        if (n && d[n.y * MAP_W + n.x] > dc + 1) {
-          d[n.y * MAP_W + n.x] = dc + 1;
-          q.push(n);
+        const x = c.x + dx,
+          y = c.y + dy,
+          k = y * MAP_W + x;
+        if (x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && d[k] > dc + 1) {
+          d[k] = dc + 1;
+          q.push(tiles[k]);
         }
       }
     }
@@ -439,6 +404,21 @@ function recomputeCity(city) {
     t.seaD = seaD[i];
     t.waterD = waterD[i];
   });
+}
+// Each tile's straight-line distance to the nearest city tile (cityD), cached for line losses
+function setCityDistances(tiles, cityTiles) {
+  for (const t of tiles) {
+    let m = 99;
+    for (const c of cityTiles) m = Math.min(m, Math.hypot(c.x - t.x, c.y - t.y));
+    t.cityD = m;
+  }
+}
+// Re-derive everything that depends on the terrain: water distances, resources, the city and its demand.
+function recomputeCity(city) {
+  const tiles = city.tiles,
+    T = (x, y) => tileAt(city, x, y),
+    C = CLIMATES[city.climate];
+  setWaterDistances(tiles);
   // painted rivers need downstream links so they draw as one stream: any river that has a tile without a
   // working link is re-linked as a tree flowing towards its mouth (open water, the map edge or its lowest tile)
   const isOpen = n => n && ['shallow', 'deep', 'lake'].includes(n.type);
@@ -485,14 +465,7 @@ function recomputeCity(city) {
   city.volcanic = tiles.some(t => t.type === 'hotspot');
   city.cityTiles = tiles.filter(t => CITY.includes(t.type));
   const ct = city.cityTiles;
-  for (const t of tiles) {
-    let m = 99;
-    for (const c of ct) {
-      const d = Math.hypot(c.x - t.x, c.y - t.y);
-      if (d < m) m = d;
-    }
-    t.cityD = m;
-  }
+  setCityDistances(tiles, ct);
   if (ct.length) {
     const cx = ct.reduce((a, t) => a + t.x, 0) / ct.length,
       cy = ct.reduce((a, t) => a + t.y, 0) / ct.length;
