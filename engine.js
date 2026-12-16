@@ -1,7 +1,26 @@
 /* ENERGIA — city generation and grid simulation. No DOM here, so it can be tested headless. */
 'use strict';
-const MAP_W = 32,
+/* Map sizes. Normal is the original 32 × 20 map, and every Normal city is exactly as it always was. Large and Huge
+   keep the same 16:10 shape with more tiles, a bigger city with more homes, and demand, income and starting money
+   scaled by the extra area (k), so the challenge stays fair. MAP_W and MAP_H follow the map being played. */
+const MAP_SIZES = {
+  normal: { w: 32, h: 20, label: 'Normal' },
+  large: { w: 40, h: 25, label: 'Large' },
+  huge: { w: 48, h: 30, label: 'Huge' }
+};
+let MAP_W = 32,
   MAP_H = 20;
+function setMapSize(size) {
+  const z = MAP_SIZES[size] || MAP_SIZES.normal;
+  MAP_W = z.w;
+  MAP_H = z.h;
+  return z;
+}
+// how many times bigger than Normal a map size is (1 for Normal)
+const sizeScale = size => {
+  const z = MAP_SIZES[size] || MAP_SIZES.normal;
+  return (z.w * z.h) / (MAP_SIZES.normal.w * MAP_SIZES.normal.h);
+};
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -50,8 +69,11 @@ const LAND = ['plains', 'forest', 'hills', 'desert', 'beach'];
 const WATERS = ['deep', 'shallow', 'river', 'lake'];
 const CITY = ['residential', 'commercial', 'industrial'];
 
-function generateCity(seed, mode, endless = false, hard = false) {
+function generateCity(seed, mode, endless = false, hard = false, size = 'normal') {
   if (hard) ((endless = true), (mode = 'advanced')); // Meltdown is Endless with every dial turned up
+  if (!MAP_SIZES[size]) size = 'normal';
+  setMapSize(size);
+  const k = sizeScale(size); // 1 on Normal, so Normal cities are unchanged
   const r = rng(seed);
   const climKeys = Object.keys(CLIMATES);
   const climate = climKeys[Math.floor(r() * climKeys.length)];
@@ -209,8 +231,10 @@ function generateCity(seed, mode, endless = false, hard = false) {
       best = t;
     }
   }
-  const pop = Math.round((180 + r() * 620) * 1000);
-  const radius = 2.4 + (pop / 1e6) * 2.4;
+  const pop0 = Math.round((180 + r() * 620) * 1000),
+    pop = k === 1 ? pop0 : Math.round(pop0 * k);
+  // a k-times bigger map gets a city with about k times the homes: the radius grows with the square root of k
+  const radius = (2.4 + (pop0 / 1e6) * 2.4) * Math.sqrt(k);
   // the industrial district faces the nearest water (river, lake or sea), where heavy industry historically settles
   const nearestWater = tiles
     .filter(t => t.waterD === 0)
@@ -237,7 +261,7 @@ function generateCity(seed, mode, endless = false, hard = false) {
   const cityTiles = tiles.filter(t => CITY.includes(t.type));
   setCityDistances(tiles, cityTiles);
   const ind = tiles.filter(t => t.type === 'industrial').length / Math.max(1, cityTiles.length);
-  const peak = Math.round((pop / 1000) * 0.62 + ind * 120 + (C.cool + C.heat) * 200);
+  const peak = Math.round(k * ((pop0 / 1000) * 0.62 + ind * 120 + (C.cool + C.heat) * 200));
   const popPerTile = pop / Math.max(1, cityTiles.length);
   const name = NAME_A[Math.floor(r() * NAME_A.length)] + ' ' + NAME_B[Math.floor(r() * NAME_B.length)];
   const startFunds = Math.round((peak * (hard ? 2.4 : mode === 'advanced' ? 3.0 : 2.8)) / 10) * 10;
@@ -256,6 +280,7 @@ function generateCity(seed, mode, endless = false, hard = false) {
   }
   return {
     seed,
+    size,
     name,
     climate,
     coast,
@@ -969,8 +994,15 @@ if (typeof module !== 'undefined')
     approvalChange,
     grade,
     demandCurve,
-    MAP_W,
-    MAP_H,
+    get MAP_W() {
+      return MAP_W;
+    },
+    get MAP_H() {
+      return MAP_H;
+    },
+    MAP_SIZES,
+    setMapSize,
+    sizeScale,
     tileAt,
     distToCity,
     terrainLabel,
