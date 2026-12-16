@@ -94,6 +94,60 @@ test('every city has a populated centre, land and sensible demand', () => {
   }
 });
 
+test('map sizes: Normal is the default 32 × 20 map, Large and Huge are bigger with more homes', () => {
+  const n = E.generateCity(87013, 'basic');
+  assert.equal(n.size, 'normal');
+  assert.equal(n.tiles.length, 32 * 20);
+  assert.deepEqual(E.generateCity(87013, 'basic', false, false, 'normal').peak, n.peak);
+  const avg = (size, f) =>
+    SEEDS.reduce((a, seed) => a + f(E.generateCity(seed, 'basic', false, false, size)), 0) / SEEDS.length;
+  for (const [size, w, h] of [
+    ['large', 40, 25],
+    ['huge', 48, 30]
+  ]) {
+    const c = E.generateCity(87013, 'basic', false, false, size);
+    assert.equal(c.size, size);
+    assert.equal(c.tiles.length, w * h);
+    assert.equal(E.MAP_W, w);
+    assert.ok(E.tileAt(c, w - 1, h - 1), 'the far corner is on the map');
+    assert.ok(c.tiles.every((t, i) => t.x === i % w && t.y === Math.floor(i / w)));
+  }
+  // a bigger map has more homes and more demand, on average roughly in line with its extra area
+  const homes = size => avg(size, c => c.cityTiles.length),
+    peak = size => avg(size, c => c.peak);
+  assert.ok(homes('large') > homes('normal') * 1.2 && homes('huge') > homes('large') * 1.2);
+  assert.ok(peak('large') > peak('normal') * 1.2 && peak('huge') > peak('large') * 1.2);
+  // back to Normal: the grid is 32 × 20 again and the city is unchanged
+  const again = E.generateCity(87013, 'basic');
+  assert.equal(E.MAP_W, 32);
+  assert.equal(E.MAP_H, 20);
+  assert.equal(JSON.stringify(again.tiles), JSON.stringify(n.tiles));
+});
+
+test('map sizes: money, demand and income scale together, so bigger maps stay fair', () => {
+  for (const seed of SEEDS) {
+    const base = E.generateCity(seed, 'basic');
+    for (const size of ['large', 'huge']) {
+      const c = E.generateCity(seed, 'basic', false, false, size);
+      // starting money buys the same share of the peak on every size
+      assert.ok(Math.abs(c.startFunds / c.peak - base.startFunds / base.peak) < 0.1);
+      // a fully powered day earns in proportion to demand, so more homes means more income
+      const bs = buildGrid(c, ['gas', 'gas', 'gas', 'gas', 'gas', 'gas', 'gas', 'gas', 'gas', 'gas', 'gas', 'gas']);
+      const r = E.simulateDay(c, bs, 1, 'clear');
+      assert.ok(Math.abs(r.revenue - r.served * 0.02) < 1e-6);
+    }
+    E.generateCity(seed, 'basic');
+  }
+  const income = size =>
+    SEEDS.reduce((a, seed) => {
+      const c = E.generateCity(seed, 'basic', false, false, size);
+      return a + E.simulateDay(c, [], 1, 'clear').demand * 0.02;
+    }, 0);
+  assert.ok(income('large') > income('normal') * 1.2, 'Large cities can earn more');
+  assert.ok(income('huge') > income('large') * 1.2, 'Huge cities can earn the most');
+  E.generateCity(1, 'basic');
+});
+
 test('energy balances every hour: supply plus shortfall equals demand', () => {
   for (const seed of SEEDS) {
     const c = E.generateCity(seed, 'advanced'),

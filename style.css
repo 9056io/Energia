@@ -821,6 +821,56 @@ h2 {
   max-width: 62ch;
   margin: 0 0 20px;
 }
+/* Map size picker on the title screen: Normal, Large or Huge */
+.sizerow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.sizelbl {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.sizeopts {
+  display: flex;
+  gap: 6px;
+  flex: 0 1 300px;
+}
+.sizeopt {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 14px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.15;
+}
+.sizeopt b {
+  font: 700 16px var(--hd);
+}
+.sizeopt small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.sizeopt:hover {
+  border-color: var(--accent);
+}
+.sizeopt.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel2));
+}
+.sizehint {
+  flex: 1 1 260px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
 .modes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

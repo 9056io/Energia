@@ -37,215 +37,553 @@ function hash(x, y, k = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/* ---------- terrain: a pseudo-3D map drawn once into a cache ----------
+   The light comes from the top left (north-west). Land colours blend smoothly from tile to tile so biomes fade
+   into each other, hill-shading from each tile's height gives the land relief, the coast stands above the water
+   on a little cliff, and trees, hills, mountains and buildings are drawn with lit and shaded faces and shadows
+   falling to the bottom right. It is only redrawn when the map changes or the window resizes. */
+const OPEN_WATER = ['deep', 'shallow', 'lake'];
+const SHORE_RGB = [205, 190, 142]; // damp sand where land meets water
+const rgbOf = hex => {
+  const n = parseInt(hex.slice(1), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+};
+function tintRGB(c, f) {
+  return f > 0 ? c.map(v => v + (255 - v) * f) : c.map(v => v * (1 + f));
+}
+const rgbStr = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const RELIEF = { mountain: 0.32, hills: 0.13, hotspot: 0.06 };
 function drawTerrain(ctx, city, s) {
-  const plains = CLIMATES[city.climate].plains;
-  for (const t of city.tiles) {
+  const plainsHex = CLIMATES[city.climate].plains,
+    W = MAP_W,
+    H = MAP_H,
+    tiles = city.tiles,
+    open = t => t && OPEN_WATER.includes(t.type),
+    T = (x, y) => tileAt(city, x, y),
+    baseHex = t => (t.type === 'plains' || t.type === 'river' ? plainsHex : TERRAIN_COL[t.type]),
+    tileRGB = t => tintRGB(rgbOf(baseHex(t)), (t.e - 0.5) * 0.22 + (hash(t.x, t.y) - 0.5) * 0.06);
+  const fullW = W * s,
+    fullH = H * s;
+  // 1. land: one pixel per tile, lightly mixed with its land neighbours, then stretched smoothly over the map
+  const land = tiles.map(t => (open(t) ? SHORE_RGB : tileRGB(t)));
+  const field = document.createElement('canvas');
+  field.width = W;
+  field.height = H;
+  const fc = field.getContext('2d'),
+    img = fc.createImageData(W, H);
+  for (const t of tiles) {
+    const i = t.y * W + t.x;
+    let r = 0,
+      g = 0,
+      b = 0,
+      wsum = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const n = T(t.x + dx, t.y + dy);
+        if (!n || (open(n) && !(dx === 0 && dy === 0))) continue;
+        const w = dx === 0 && dy === 0 ? 10 : dx === 0 || dy === 0 ? 1 : 0.5,
+          c = land[n.y * W + n.x];
+        r += c[0] * w;
+        g += c[1] * w;
+        b += c[2] * w;
+        wsum += w;
+      }
+    img.data.set([r / wsum, g / wsum, b / wsum, 255], i * 4);
+  }
+  fc.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(field, 0, 0, W, H, 0, 0, fullW, fullH);
+  // 2. a little texture so the land isn't flat colour: light and dark flecks, grass tufts on plains
+  for (const t of tiles) {
+    if (open(t)) continue;
     const x = t.x * s,
       y = t.y * s,
-      base = t.type === 'plains' ? plains : TERRAIN_COL[t.type];
-    const river = t.type === 'river';
-    ctx.fillStyle = shade(river ? plains : base, (t.e - 0.5) * 0.22 + (hash(t.x, t.y) - 0.5) * 0.06);
-    ctx.fillRect(x, y, s + 1, s + 1);
-    const h1 = hash(t.x, t.y, 1),
-      h2 = hash(t.x, t.y, 2);
-    switch (t.type) {
-      case 'deep':
-      case 'shallow':
-      case 'lake':
-        ctx.strokeStyle = 'rgba(255,255,255,.14)';
-        ctx.lineWidth = Math.max(1, s * 0.05);
-        ctx.beginPath();
-        ctx.moveTo(x + s * (0.15 + h1 * 0.3), y + s * (0.35 + h2 * 0.3));
-        ctx.quadraticCurveTo(
-          x + s * (0.3 + h1 * 0.3),
-          y + s * (0.25 + h2 * 0.3),
-          x + s * (0.45 + h1 * 0.3),
-          y + s * (0.35 + h2 * 0.3)
-        );
-        ctx.stroke();
-        break;
-      case 'forest':
-        for (let i = 0; i < 3; i++) {
-          const px = x + s * (0.2 + ((i * 0.33 + h1) % 1) * 0.6),
-            py = y + s * (0.3 + ((i * 0.41 + h2) % 1) * 0.5);
-          ctx.fillStyle = 'rgba(0,0,0,.18)';
-          ctx.beginPath();
-          ctx.ellipse(px + s * 0.04, py + s * 0.1, s * 0.15, s * 0.08, 0, 0, 7);
-          ctx.fill();
-          ctx.fillStyle = shade('#3d7a3c', (h1 - 0.5) * 0.2);
-          ctx.beginPath();
-          ctx.arc(px, py, s * 0.16, 0, 7);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,.12)';
-          ctx.beginPath();
-          ctx.arc(px - s * 0.05, py - s * 0.05, s * 0.07, 0, 7);
-          ctx.fill();
-        }
-        break;
-      case 'mountain': {
-        ctx.fillStyle = 'rgba(0,0,0,.22)';
-        ctx.beginPath();
-        ctx.moveTo(x + s * 0.5, y + s * 0.12);
-        ctx.lineTo(x + s * 0.92, y + s * 0.88);
-        ctx.lineTo(x + s * 0.5, y + s * 0.88);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.16)';
-        ctx.beginPath();
-        ctx.moveTo(x + s * 0.5, y + s * 0.12);
-        ctx.lineTo(x + s * 0.08, y + s * 0.88);
-        ctx.lineTo(x + s * 0.5, y + s * 0.88);
-        ctx.fill();
-        if (t.e > 0.9 || city.climate === 'northern') {
-          ctx.fillStyle = '#f3f4f1';
-          ctx.beginPath();
-          ctx.moveTo(x + s * 0.5, y + s * 0.12);
-          ctx.lineTo(x + s * 0.64, y + s * 0.38);
-          ctx.lineTo(x + s * 0.36, y + s * 0.38);
-          ctx.fill();
-        }
-        break;
-      }
-      case 'hills':
-        ctx.strokeStyle = 'rgba(60,50,20,.3)';
-        ctx.lineWidth = Math.max(1, s * 0.06);
-        ctx.beginPath();
-        ctx.arc(x + s * (0.35 + h1 * 0.2), y + s * 0.72, s * 0.26, Math.PI * 1.1, Math.PI * 1.9);
-        ctx.stroke();
-        break;
-      case 'desert':
-        ctx.strokeStyle = 'rgba(150,110,40,.25)';
-        ctx.lineWidth = Math.max(1, s * 0.05);
-        ctx.beginPath();
-        ctx.moveTo(x + s * 0.1, y + s * (0.5 + h1 * 0.3));
-        ctx.quadraticCurveTo(x + s * 0.5, y + s * (0.3 + h1 * 0.3), x + s * 0.9, y + s * (0.5 + h1 * 0.3));
-        ctx.stroke();
-        break;
-      case 'hotspot':
-        ctx.fillStyle = '#7a3a22';
-        ctx.beginPath();
-        ctx.ellipse(x + s * 0.5, y + s * 0.55, s * 0.2, s * 0.12, 0, 0, 7);
-        ctx.fill();
-        ctx.fillStyle = '#f08a3c';
-        ctx.beginPath();
-        ctx.ellipse(x + s * 0.5, y + s * 0.55, s * 0.1, s * 0.06, 0, 0, 7);
-        ctx.fill();
-        break;
-      case 'residential':
-        for (let i = 0; i < 4; i++) {
-          const px = x + s * (0.12 + (i % 2) * 0.44),
-            py = y + s * (0.14 + (i >> 1) * 0.42);
-          ctx.fillStyle = 'rgba(0,0,0,.15)';
-          ctx.fillRect(px + s * 0.04, py + s * 0.06, s * 0.32, s * 0.28);
-          ctx.fillStyle = ['#efe9dc', '#e6dccb', '#f3efe6'][(i + t.x) % 3];
-          ctx.fillRect(px, py + s * 0.1, s * 0.3, s * 0.22);
-          ctx.fillStyle = ['#b4553c', '#8c5a46', '#6d7a8a'][(i + t.y) % 3];
-          ctx.beginPath();
-          ctx.moveTo(px - s * 0.02, py + s * 0.11);
-          ctx.lineTo(px + s * 0.15, py);
-          ctx.lineTo(px + s * 0.32, py + s * 0.11);
-          ctx.fill();
-        }
-        break;
-      case 'commercial':
-        for (let i = 0; i < 3; i++) {
-          const bw = s * 0.24,
-            bh = s * (0.45 + hash(t.x, t.y, i + 3) * 0.35),
-            px = x + s * (0.08 + i * 0.3),
-            py = y + s * 0.92 - bh;
-          ctx.fillStyle = 'rgba(0,0,0,.2)';
-          ctx.fillRect(px + s * 0.05, py + s * 0.04, bw, bh);
-          ctx.fillStyle = shade('#6f8296', (i - 1) * 0.12);
-          ctx.fillRect(px, py, bw, bh);
-          ctx.fillStyle = 'rgba(255,255,255,.35)';
-          ctx.fillRect(px, py, bw * 0.25, bh);
-        }
-        break;
-      case 'industrial':
-        ctx.fillStyle = 'rgba(0,0,0,.18)';
-        ctx.fillRect(x + s * 0.14, y + s * 0.38, s * 0.78, s * 0.5);
-        ctx.fillStyle = '#8f8578';
-        ctx.fillRect(x + s * 0.1, y + s * 0.34, s * 0.76, s * 0.48);
-        ctx.fillStyle = '#776d62';
-        for (let i = 0; i < 3; i++) {
-          ctx.beginPath();
-          ctx.moveTo(x + s * (0.1 + i * 0.253), y + s * 0.34);
-          ctx.lineTo(x + s * (0.1 + i * 0.253), y + s * 0.2);
-          ctx.lineTo(x + s * (0.35 + i * 0.253), y + s * 0.34);
-          ctx.fill();
-        }
-        break;
+      z = Math.max(1, s * 0.07);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = hash(t.x, t.y, 70 + i) < 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)';
+      ctx.fillRect(x + hash(t.x, t.y, 80 + i) * s, y + hash(t.y, t.x, 90 + i) * s, z, z);
     }
   }
-  // rivers as connected strokes
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = TERRAIN_COL.river;
-  for (const t of city.tiles) {
-    if (t.type !== 'river') continue;
-    ctx.lineWidth = s * (0.28 + Math.min(0.2, (t.flow || 0) * 0.01));
-    // follow the river's own course downstream; only the mouth reaches into open water
-    const targets = t.next
-      ? [tileAt(city, t.next.x, t.next.y)]
-      : [
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-          [0, -1]
-        ]
-          .map(([dx, dy]) => tileAt(city, t.x + dx, t.y + dy))
-          .filter(n => n && ['shallow', 'deep', 'lake'].includes(n.type))
-          .slice(0, 1);
-    ctx.beginPath();
-    ctx.arc(t.x * s + s / 2, t.y * s + s / 2, ctx.lineWidth / 2, 0, 7);
-    ctx.fillStyle = TERRAIN_COL.river;
-    ctx.fill();
-    for (const n of targets) {
-      if (!n) continue;
-      ctx.beginPath();
-      ctx.moveTo(t.x * s + s / 2, t.y * s + s / 2);
-      ctx.lineTo(n.x * s + s / 2, n.y * s + s / 2);
-      ctx.stroke();
+  // 3. hill-shading: slopes facing the light are brighter, slopes facing away darker
+  const height = t => (open(t) ? 0 : t.e + (RELIEF[t.type] || 0));
+  const shadeImg = fc.createImageData(W, H);
+  for (const t of tiles) {
+    if (open(t)) continue;
+    const hx = height(T(t.x + 1, t.y) || t) - height(T(t.x - 1, t.y) || t),
+      hy = height(T(t.x, t.y + 1) || t) - height(T(t.x, t.y - 1) || t),
+      v = Math.max(-0.4, Math.min(0.4, (hx + hy) * 1.1)),
+      i = (t.y * W + t.x) * 4;
+    if (v > 0) shadeImg.data.set([255, 248, 225, v * 150], i);
+    else shadeImg.data.set([8, 20, 34, -v * 160], i);
+  }
+  fc.clearRect(0, 0, W, H);
+  fc.putImageData(shadeImg, 0, 0);
+  ctx.drawImage(field, 0, 0, W, H, 0, 0, fullW, fullH);
+  // 4. water: deep and shallow blend into each other too, clipped to the water tiles
+  const water = tiles.filter(open);
+  if (water.length) {
+    const wimg = fc.createImageData(W, H),
+      shallow = rgbOf(TERRAIN_COL.shallow);
+    for (const t of tiles) {
+      const c = open(t) ? tintRGB(rgbOf(TERRAIN_COL[t.type]), (hash(t.x, t.y) - 0.5) * 0.06) : shallow;
+      wimg.data.set([c[0], c[1], c[2], 255], (t.y * W + t.x) * 4);
     }
-    if (t.x === 0 || t.y === 0 || t.x === MAP_W - 1 || t.y === MAP_H - 1) {
+    fc.putImageData(wimg, 0, 0);
+    ctx.save();
+    ctx.beginPath();
+    for (const t of water) ctx.rect(t.x * s - 0.5, t.y * s - 0.5, s + 1, s + 1);
+    ctx.clip();
+    ctx.drawImage(field, 0, 0, W, H, 0, 0, fullW, fullH);
+    // ripples
+    ctx.strokeStyle = 'rgba(255,255,255,.14)';
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.beginPath();
+    for (const t of water) {
+      const x = t.x * s,
+        y = t.y * s,
+        h1 = hash(t.x, t.y, 1),
+        h2 = hash(t.x, t.y, 2);
+      ctx.moveTo(x + s * (0.15 + h1 * 0.3), y + s * (0.35 + h2 * 0.3));
+      ctx.quadraticCurveTo(
+        x + s * (0.3 + h1 * 0.3),
+        y + s * (0.25 + h2 * 0.3),
+        x + s * (0.45 + h1 * 0.3),
+        y + s * (0.35 + h2 * 0.3)
+      );
+    }
+    ctx.stroke();
+    // the land stands above the water: a sunlit-earth cliff face where land is to the north, a soft shadow
+    // where land is to the west, and surf where the waves meet the foot of the cliff
+    const face = s * 0.17;
+    for (const t of water) {
+      const x = t.x * s,
+        y = t.y * s,
+        up = T(t.x, t.y - 1),
+        left = T(t.x - 1, t.y);
+      if (left && !open(left)) {
+        const g = ctx.createLinearGradient(x, 0, x + s * 0.28, 0);
+        g.addColorStop(0, 'rgba(6,24,40,.38)');
+        g.addColorStop(1, 'rgba(6,24,40,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, s * 0.28, s);
+      }
+      if (up && !open(up)) {
+        const c = up.type === 'beach' ? rgbOf('#c9ae74') : tintRGB(rgbOf('#8a6a48'), (hash(up.x, up.y) - 0.5) * 0.2);
+        const g = ctx.createLinearGradient(0, y, 0, y + face);
+        g.addColorStop(0, rgbStr(tintRGB(c, 0.1)));
+        g.addColorStop(1, rgbStr(tintRGB(c, -0.35)));
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 0.5, y, s + 1, face);
+        const sh = ctx.createLinearGradient(0, y + face, 0, y + face + s * 0.22);
+        sh.addColorStop(0, 'rgba(6,24,40,.32)');
+        sh.addColorStop(1, 'rgba(6,24,40,0)');
+        ctx.fillStyle = sh;
+        ctx.fillRect(x, y + face, s, s * 0.22);
+      }
+    }
+    ctx.restore();
+    // surf along the shore
+    ctx.strokeStyle = 'rgba(255,255,255,.38)';
+    ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.beginPath();
+    for (const t of water) {
+      if (t.type === 'deep') continue;
+      const x = t.x * s,
+        y = t.y * s;
+      for (const [dx, dy] of N4_DIRS) {
+        const n = T(t.x + dx, t.y + dy);
+        if (!n || open(n)) continue;
+        if (dx === 1) (ctx.moveTo(x + s, y), ctx.lineTo(x + s, y + s));
+        if (dx === -1) (ctx.moveTo(x, y), ctx.lineTo(x, y + s));
+        if (dy === 1) (ctx.moveTo(x, y + s), ctx.lineTo(x + s, y + s));
+        if (dy === -1) (ctx.moveTo(x, y + face), ctx.lineTo(x + s, y + face));
+      }
+    }
+    ctx.stroke();
+  }
+  // 5. rivers: a darker bank, the stream, then a glint of light on the water
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const riverTiles = tiles.filter(t => t.type === 'river');
+  const riverPass = (col, widen, dx, dy) => {
+    ctx.strokeStyle = ctx.fillStyle = col;
+    for (const t of riverTiles) {
+      const lw = s * (0.28 + Math.min(0.2, (t.flow || 0) * 0.01)) * widen;
+      ctx.lineWidth = lw;
+      // follow the river's own course downstream; only the mouth reaches into open water
+      const targets = t.next
+        ? [T(t.next.x, t.next.y)]
+        : N4_DIRS.map(([ax, ay]) => T(t.x + ax, t.y + ay))
+            .filter(open)
+            .slice(0, 1);
+      const cx = t.x * s + s / 2 + dx * s,
+        cy = t.y * s + s / 2 + dy * s;
       ctx.beginPath();
-      ctx.arc(t.x * s + s / 2, t.y * s + s / 2, ctx.lineWidth / 2, 0, 7);
-      ctx.fillStyle = TERRAIN_COL.river;
+      ctx.arc(cx, cy, lw / 2, 0, 7);
+      ctx.fill();
+      for (const n of targets) {
+        if (!n) continue;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(n.x * s + s / 2 + dx * s, n.y * s + s / 2 + dy * s);
+        ctx.stroke();
+      }
+    }
+  };
+  if (riverTiles.length) {
+    riverPass('rgba(60,70,40,.35)', 1.55, 0.02, 0.03);
+    riverPass(TERRAIN_COL.river, 1, 0, 0);
+    riverPass('rgba(190,230,255,.3)', 0.3, -0.04, -0.04);
+  }
+  // 6. features, row by row from the back so nearer things overlap farther ones
+  for (const t of tiles) {
+    drawSpill(ctx, city, t, s);
+    drawFeature(ctx, city, t, s);
+  }
+  // 7. a gentle wash of light from the top-left corner
+  const lg = ctx.createLinearGradient(0, 0, fullW, fullH);
+  lg.addColorStop(0, 'rgba(255,240,210,.07)');
+  lg.addColorStop(0.55, 'rgba(255,240,210,0)');
+  lg.addColorStop(1, 'rgba(10,20,40,.1)');
+  ctx.fillStyle = lg;
+  ctx.fillRect(0, 0, fullW, fullH);
+}
+const N4_DIRS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1]
+];
+// a small shadow falling to the bottom right of a feature
+function groundShadow(ctx, cx, cy, rx, ry, a = 0.22) {
+  ctx.fillStyle = `rgba(10,20,20,${a})`;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, 7);
+  ctx.fill();
+}
+function drawTree(ctx, px, py, r, h, conifer) {
+  groundShadow(ctx, px + r * 0.7, py + r * 0.55, r * 1.05, r * 0.45);
+  ctx.fillStyle = '#5d4630';
+  ctx.fillRect(px - r * 0.12, py, r * 0.24, r * 0.5);
+  if (conifer) {
+    const c = rgbOf('#2f6a45');
+    for (let k = 0; k < 2; k++) {
+      const top = py - r * (1.6 - k * 0.55),
+        base = py + r * (0.15 - k * 0.45),
+        w = r * (1 - k * 0.25);
+      ctx.fillStyle = rgbStr(tintRGB(c, (h - 0.5) * 0.2));
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(px + w, base);
+      ctx.lineTo(px - w, base);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.14)';
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(px - w, base);
+      ctx.lineTo(px - w * 0.1, base);
       ctx.fill();
     }
+    return;
   }
-  // coastline foam
-  ctx.strokeStyle = 'rgba(255,255,255,.35)';
-  ctx.lineWidth = Math.max(1, s * 0.06);
-  for (const t of city.tiles) {
-    if (!['shallow', 'lake'].includes(t.type)) continue;
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-      [0, -1]
-    ]) {
-      const n = tileAt(city, t.x + dx, t.y + dy);
-      if (n && !WATERS.includes(n.type)) {
-        ctx.beginPath();
-        const x = t.x * s,
-          y = t.y * s;
-        if (dx === 1) {
-          ctx.moveTo(x + s, y);
-          ctx.lineTo(x + s, y + s);
-        }
-        if (dx === -1) {
-          ctx.moveTo(x, y);
-          ctx.lineTo(x, y + s);
-        }
-        if (dy === 1) {
-          ctx.moveTo(x, y + s);
-          ctx.lineTo(x + s, y + s);
-        }
-        if (dy === -1) {
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + s, y);
-        }
-        ctx.stroke();
+  const c = tintRGB(rgbOf('#3d7a3c'), (h - 0.5) * 0.25);
+  ctx.fillStyle = rgbStr(tintRGB(c, -0.25));
+  ctx.beginPath();
+  ctx.arc(px, py - r * 0.35, r, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = rgbStr(c);
+  ctx.beginPath();
+  ctx.arc(px - r * 0.18, py - r * 0.55, r * 0.78, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,230,.2)';
+  ctx.beginPath();
+  ctx.arc(px - r * 0.38, py - r * 0.75, r * 0.34, 0, 7);
+  ctx.fill();
+}
+// an extruded box: front face, a darker right side and a lit roof, with a shadow on the ground
+function drawBox(ctx, px, py, w, h, d, col, roof) {
+  ctx.fillStyle = 'rgba(10,20,20,.24)';
+  ctx.beginPath();
+  ctx.moveTo(px + w, py + h);
+  ctx.lineTo(px + w + d, py + h - d);
+  ctx.lineTo(px + w + d + h * 0.55, py + h - d + h * 0.3);
+  ctx.lineTo(px + w * 0.4 + h * 0.55, py + h + h * 0.3);
+  ctx.lineTo(px + w * 0.4, py + h);
+  ctx.fill();
+  ctx.fillStyle = rgbStr(col);
+  ctx.fillRect(px, py, w, h);
+  ctx.fillStyle = rgbStr(tintRGB(col, -0.32));
+  ctx.beginPath();
+  ctx.moveTo(px + w, py);
+  ctx.lineTo(px + w + d, py - d);
+  ctx.lineTo(px + w + d, py + h - d);
+  ctx.lineTo(px + w, py + h);
+  ctx.fill();
+  ctx.fillStyle = rgbStr(roof || tintRGB(col, 0.25));
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.lineTo(px + d, py - d);
+  ctx.lineTo(px + w + d, py - d);
+  ctx.lineTo(px + w, py);
+  ctx.fill();
+}
+// biomes cross into each other: a few trees, sand or grass from a neighbouring biome spill over the border
+function drawSpill(ctx, city, t, s) {
+  if (OPEN_WATER.includes(t.type) || CITY.includes(t.type) || t.type === 'mountain') return;
+  const x = t.x * s,
+    y = t.y * s,
+    conifer = city.climate === 'northern';
+  N4_DIRS.forEach(([dx, dy], k) => {
+    const n = tileAt(city, t.x + dx, t.y + dy);
+    if (!n || n.type === t.type || hash(t.x, t.y, 100 + k) > 0.7) return;
+    // a point near the shared edge, inside this tile
+    const along = 0.2 + hash(t.x, t.y, 110 + k) * 0.6,
+      inset = 0.1 + hash(t.x, t.y, 120 + k) * 0.12,
+      px = x + s * (dx === 0 ? along : dx > 0 ? 1 - inset : inset),
+      py = y + s * (dy === 0 ? along : dy > 0 ? 1 - inset : inset + 0.12);
+    if (n.type === 'forest' && t.type !== 'desert') drawTree(ctx, px, py, s * 0.1, hash(n.x, n.y, 1), conifer);
+    else if (n.type === 'desert' || n.type === 'beach') {
+      ctx.fillStyle = rgbStr(rgbOf(TERRAIN_COL[n.type]), 0.55);
+      for (let i = 0; i < 4; i++)
+        ctx.fillRect(
+          px + (hash(t.x, i, k) - 0.5) * s * 0.3,
+          py + (hash(i, t.y, k) - 0.5) * s * 0.3,
+          s * 0.06,
+          s * 0.05
+        );
+    } else if (n.type === 'plains' && (t.type === 'desert' || t.type === 'beach' || t.type === 'hills')) {
+      ctx.strokeStyle = rgbStr(tintRGB(rgbOf(CLIMATES[city.climate].plains), -0.25), 0.7);
+      ctx.lineWidth = Math.max(0.8, s * 0.025);
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const gx = px + (i - 1) * s * 0.06;
+        ctx.moveTo(gx, py);
+        ctx.lineTo(gx + (i - 1) * s * 0.025, py - s * 0.08);
       }
+      ctx.stroke();
+    }
+  });
+}
+function drawFeature(ctx, city, t, s) {
+  const x = t.x * s,
+    y = t.y * s,
+    h1 = hash(t.x, t.y, 1),
+    h2 = hash(t.x, t.y, 2);
+  switch (t.type) {
+    case 'plains': {
+      ctx.strokeStyle = rgbStr(tintRGB(rgbOf(CLIMATES[city.climate].plains), -0.22), 0.55);
+      ctx.lineWidth = Math.max(0.8, s * 0.025);
+      ctx.beginPath();
+      for (let i = 0; i < 2; i++) {
+        const gx = x + s * (0.2 + hash(t.x, t.y, 30 + i) * 0.6),
+          gy = y + s * (0.3 + hash(t.y, t.x, 30 + i) * 0.6);
+        ctx.moveTo(gx - s * 0.04, gy);
+        ctx.lineTo(gx - s * 0.06, gy - s * 0.07);
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx, gy - s * 0.09);
+        ctx.moveTo(gx + s * 0.04, gy);
+        ctx.lineTo(gx + s * 0.06, gy - s * 0.07);
+      }
+      ctx.stroke();
+      if (h2 < 0.22) {
+        ctx.fillStyle = ['#f5e27a', '#f2f2f2', '#e98fb0'][Math.floor(h1 * 3)];
+        ctx.beginPath();
+        ctx.arc(x + s * (0.3 + h1 * 0.4), y + s * (0.3 + h2 * 1.5), Math.max(0.8, s * 0.035), 0, 7);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'forest': {
+      const conifer = city.climate === 'northern',
+        pts = [];
+      for (let i = 0; i < 4; i++)
+        pts.push([
+          x + s * (0.18 + ((i * 0.37 + h1) % 1) * 0.64),
+          y + s * (0.34 + ((i * 0.53 + h2) % 1) * 0.56),
+          hash(t.x, t.y, 40 + i)
+        ]);
+      pts.sort((a, b) => a[1] - b[1]);
+      for (const [px, py, h] of pts) drawTree(ctx, px, py, s * (0.13 + h * 0.05), h, conifer);
+      break;
+    }
+    case 'mountain': {
+      const c = tintRGB(rgbOf(TERRAIN_COL.mountain), (h1 - 0.5) * 0.12),
+        px = x + s * (0.45 + h1 * 0.1),
+        top = y - s * (0.2 + t.e * 0.15),
+        base = y + s * 0.92,
+        fx = x + s * (0.55 + h2 * 0.08);
+      ctx.fillStyle = 'rgba(10,20,20,.25)';
+      ctx.beginPath();
+      ctx.moveTo(fx, base);
+      ctx.lineTo(x + s * 1.06, base);
+      ctx.lineTo(x + s * 1.3, base + s * 0.14);
+      ctx.lineTo(fx + s * 0.2, base + s * 0.12);
+      ctx.fill();
+      ctx.fillStyle = rgbStr(tintRGB(c, 0.16));
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(x - s * 0.06, base);
+      ctx.lineTo(fx, base);
+      ctx.fill();
+      ctx.fillStyle = rgbStr(tintRGB(c, -0.32));
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(fx, base);
+      ctx.lineTo(x + s * 1.06, base);
+      ctx.fill();
+      if (t.e > 0.82 || city.climate === 'northern') {
+        const k = 0.34;
+        ctx.fillStyle = '#f4f6f3';
+        ctx.beginPath();
+        ctx.moveTo(px, top);
+        ctx.lineTo(px + (x - s * 0.06 - px) * k, top + (base - top) * k);
+        ctx.lineTo(px + (fx - px) * k * 0.8, top + (base - top) * k * 0.85);
+        ctx.fill();
+        ctx.fillStyle = '#c9d2d8';
+        ctx.beginPath();
+        ctx.moveTo(px, top);
+        ctx.lineTo(px + (fx - px) * k * 0.8, top + (base - top) * k * 0.85);
+        ctx.lineTo(px + (x + s * 1.06 - px) * k, top + (base - top) * k);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'hills': {
+      for (let i = 0; i < 2; i++) {
+        const cx = x + s * (0.32 + i * 0.36 + (h1 - 0.5) * 0.1),
+          cy = y + s * (0.52 + i * 0.22 + (h2 - 0.5) * 0.1),
+          rx = s * (0.3 - i * 0.05),
+          ry = s * (0.2 - i * 0.03),
+          c = rgbOf(TERRAIN_COL.hills);
+        groundShadow(ctx, cx + rx * 0.25, cy + ry * 0.35, rx * 1.05, ry * 0.8, 0.2);
+        ctx.fillStyle = rgbStr(tintRGB(c, -0.18));
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = rgbStr(tintRGB(c, 0.14));
+        ctx.beginPath();
+        ctx.ellipse(cx - rx * 0.22, cy, rx * 0.74, ry * 0.86, 0, Math.PI, 0);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'desert': {
+      const cy = y + s * (0.45 + h1 * 0.25);
+      ctx.fillStyle = 'rgba(150,105,40,.22)';
+      ctx.beginPath();
+      ctx.moveTo(x + s * 0.08, cy + s * 0.06);
+      ctx.quadraticCurveTo(x + s * 0.5, cy - s * 0.2, x + s * 0.92, cy + s * 0.06);
+      ctx.quadraticCurveTo(x + s * 0.6, cy + s * 0.02, x + s * 0.08, cy + s * 0.06);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,246,215,.45)';
+      ctx.lineWidth = Math.max(0.8, s * 0.03);
+      ctx.beginPath();
+      ctx.moveTo(x + s * 0.08, cy + s * 0.06);
+      ctx.quadraticCurveTo(x + s * 0.5, cy - s * 0.2, x + s * 0.92, cy + s * 0.06);
+      ctx.stroke();
+      break;
+    }
+    case 'hotspot': {
+      const cx = x + s * 0.5,
+        cy = y + s * 0.58;
+      ctx.fillStyle = '#5e2d1b';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, s * 0.3, s * 0.18, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#c98a5c';
+      ctx.beginPath();
+      ctx.ellipse(cx - s * 0.02, cy - s * 0.03, s * 0.28, s * 0.14, 0, Math.PI, 0);
+      ctx.fill();
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.16);
+      g.addColorStop(0, '#ffd27a');
+      g.addColorStop(0.6, '#f0782c');
+      g.addColorStop(1, '#7a3a22');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, s * 0.17, s * 0.09, 0, 0, 7);
+      ctx.fill();
+      break;
+    }
+    case 'residential': {
+      // four little houses with walls, a shaded side and a pitched roof
+      const order = [0, 1, 2, 3];
+      for (const i of order) {
+        const w = s * 0.27,
+          wall = s * 0.16,
+          d = s * 0.07,
+          px = x + s * (0.1 + (i % 2) * 0.45) + (hash(t.x, t.y, 20 + i) - 0.5) * s * 0.04,
+          py = y + s * (0.3 + (i >> 1) * 0.42),
+          wc = rgbOf(['#efe9dc', '#e6dccb', '#f3efe6'][(i + t.x) % 3]),
+          rc = rgbOf(['#b4553c', '#8c5a46', '#6d7a8a'][(i + t.y) % 3]);
+        drawBox(ctx, px, py, w, wall, d, wc, rc);
+        // pitched roof over the box
+        ctx.fillStyle = rgbStr(tintRGB(rc, 0.12));
+        ctx.beginPath();
+        ctx.moveTo(px - s * 0.02, py);
+        ctx.lineTo(px + d * 0.5, py - d * 0.5 - s * 0.09);
+        ctx.lineTo(px + w + d * 0.5, py - d * 0.5 - s * 0.09);
+        ctx.lineTo(px + w + s * 0.02, py);
+        ctx.fill();
+        ctx.fillStyle = rgbStr(tintRGB(rc, -0.3));
+        ctx.beginPath();
+        ctx.moveTo(px + w + s * 0.02, py);
+        ctx.lineTo(px + w + d * 0.5, py - d * 0.5 - s * 0.09);
+        ctx.lineTo(px + w + d, py - d);
+        ctx.fill();
+        if (s >= 14) {
+          ctx.fillStyle = 'rgba(60,70,80,.55)';
+          ctx.fillRect(px + w * 0.14, py + wall * 0.3, w * 0.22, wall * 0.3);
+          ctx.fillRect(px + w * 0.6, py + wall * 0.3, w * 0.22, wall * 0.3);
+        }
+      }
+      break;
+    }
+    case 'commercial': {
+      for (let i = 0; i < 3; i++) {
+        const bw = s * 0.2,
+          bh = s * (0.42 + hash(t.x, t.y, i + 3) * 0.38),
+          d = s * 0.07,
+          px = x + s * (0.06 + i * 0.29),
+          py = y + s * 0.95 - bh,
+          c = tintRGB(rgbOf('#6f8296'), (i - 1) * 0.12);
+        drawBox(ctx, px, py, bw, bh, d, c);
+        ctx.fillStyle = 'rgba(255,255,255,.3)';
+        ctx.fillRect(px, py, bw * 0.22, bh);
+        if (s >= 14) {
+          ctx.fillStyle = 'rgba(200,230,255,.35)';
+          for (let r = py + s * 0.06; r < py + bh - s * 0.06; r += s * 0.09)
+            ctx.fillRect(px + bw * 0.32, r, bw * 0.56, Math.max(1, s * 0.025));
+        }
+      }
+      break;
+    }
+    case 'industrial': {
+      const px = x + s * 0.1,
+        py = y + s * 0.42,
+        w = s * 0.66,
+        hgt = s * 0.4,
+        d = s * 0.1,
+        c = rgbOf('#8f8578');
+      drawBox(ctx, px, py, w, hgt, d, c, tintRGB(c, 0.1));
+      // saw-tooth roof
+      ctx.fillStyle = '#6f665c';
+      for (let i = 0; i < 3; i++) {
+        const sx = px + (i * w) / 3;
+        ctx.beginPath();
+        ctx.moveTo(sx, py);
+        ctx.lineTo(sx + d * 0.5, py - s * 0.16);
+        ctx.lineTo(sx + w / 3, py);
+        ctx.fill();
+      }
+      // chimney
+      ctx.fillStyle = '#7d746a';
+      ctx.fillRect(x + s * 0.8, y + s * 0.12, s * 0.09, s * 0.62);
+      ctx.fillStyle = '#5c544b';
+      ctx.fillRect(x + s * 0.86, y + s * 0.12, s * 0.03, s * 0.62);
+      ctx.fillStyle = '#c74b3a';
+      ctx.fillRect(x + s * 0.8, y + s * 0.16, s * 0.09, s * 0.04);
+      break;
     }
   }
 }

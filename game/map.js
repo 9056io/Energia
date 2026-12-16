@@ -482,25 +482,25 @@ function frame(ms) {
   if (dark > 0) {
     ctx.fillStyle = `rgba(8,18,48,${0.55 * dark})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // every lit window goes into one path and is filled once, which keeps big cities cheap to draw
+    ctx.fillStyle = `rgba(255,214,120,${0.85 * dark})`;
+    ctx.beginPath();
+    const wz = Math.max(1.5, s * 0.07);
     for (const t of S.city.cityTiles) {
       // tiles at the edge of a blackout flicker before they go dark
       const edge = outFrac > 0 && motion ? 0.09 * Math.sin(time * 17 + t.x * 7.3 + t.y * 3.1) : 0;
       const off = hash(t.x, t.y, 9) < outFrac * 1.3 + edge;
       if (off) continue;
-      ctx.fillStyle = `rgba(255,214,120,${0.85 * dark})`;
-      for (let i = 0; i < 4; i++) {
-        ctx.fillRect(
-          t.x * s + s * (0.18 + hash(t.x, t.y, i) * 0.6),
-          t.y * s + s * (0.2 + hash(t.y, t.x, i) * 0.6),
-          Math.max(1.5, s * 0.07),
-          Math.max(1.5, s * 0.07)
-        );
-      }
+      for (let i = 0; i < 4; i++)
+        ctx.rect(t.x * s + s * (0.18 + hash(t.x, t.y, i) * 0.6), t.y * s + s * (0.2 + hash(t.y, t.x, i) * 0.6), wz, wz);
     }
+    ctx.fill();
   }
   if (outFrac > 0 && S.running) {
     ctx.fillStyle = `rgba(217,71,58,${0.12 + 0.1 * Math.sin(time * 8)})`;
-    for (const t of S.city.cityTiles) if (hash(t.x, t.y, 9) < outFrac * 1.3) ctx.fillRect(t.x * s, t.y * s, s, s);
+    ctx.beginPath();
+    for (const t of S.city.cityTiles) if (hash(t.x, t.y, 9) < outFrac * 1.3) ctx.rect(t.x * s, t.y * s, s, s);
+    ctx.fill();
     // red warning glow pulsing round the map edge
     const W = canvas.width,
       H = canvas.height,
@@ -532,7 +532,8 @@ function frame(ms) {
   // power lines carrying electricity into the city, then on to homes and industry
   drawPowerFlow(snap, time, s, dark, fx);
   syncFlowKey();
-  for (const b of S.b) {
+  // back rows first, so taller plants overlap the ones behind them
+  for (const b of S.b.length > 1 ? [...S.b].sort((p, q) => p.y - q.y || p.x - q.x) : S.b) {
     const d = TECH[b.key],
       sn = snap?.get(b.id);
     let p = sn

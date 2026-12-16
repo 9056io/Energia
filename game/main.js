@@ -11,6 +11,7 @@ function saveGame() {
   const data = {
     v: 1,
     seed: S.city.seed,
+    size: S.size !== 'normal' ? S.size : undefined,
     mode: S.mode,
     endless: !!S.endless,
     hard: !!S.hard,
@@ -33,7 +34,7 @@ function loadSave() {
   return d && d.v === 1 ? d : null;
 }
 function resumeGame(d) {
-  newGame(d.mode, d.seed, !!d.endless, !!d.hard, !!d.cheat, !!d.sandbox);
+  newGame(d.mode, d.seed, !!d.endless, !!d.hard, !!d.cheat, !!d.sandbox, d.size);
   if (d.climate && CLIMATES[d.climate]) S.city.climate = d.climate;
   if (d.map) decodeMap(d.map);
   if (d.forecast) d.forecast.forEach((w, i) => (S.city.forecast[i] = w));
@@ -63,7 +64,7 @@ function refreshContinue() {
     return;
   }
   b.hidden = false;
-  b.textContent = `Continue: day ${d.day}${d.endless ? '' : ' of 10'}, ${modeName(d)} Mode, city code ${d.seed}${d.cheat ? ' (cheat)' : ''}`;
+  b.textContent = `Continue: day ${d.day}${d.endless ? '' : ' of 10'}, ${modeName(d)} Mode, city code ${d.seed}${sizeNote(d.size)}${d.cheat ? ' (cheat)' : ''}`;
   b.onclick = () => {
     $('title').hidden = true;
     resumeGame(d);
@@ -71,8 +72,9 @@ function refreshContinue() {
 }
 
 /* ---------- game setup ---------- */
-function newGame(mode, seed, endless = false, hard = false, cheat = false, sandbox = false) {
+function newGame(mode, seed, endless = false, hard = false, cheat = false, sandbox = false, size = 'normal') {
   if (hard || sandbox) ((endless = true), (mode = 'advanced'));
+  S.size = MAP_SIZES[size] ? size : 'normal';
   S.sandbox = sandbox;
   S.edited = false;
   if (S.editing) setEditing(false);
@@ -83,7 +85,7 @@ function newGame(mode, seed, endless = false, hard = false, cheat = false, sandb
   S.score = 0;
   seed = seed || Math.floor(Math.random() * 90000) + 10000;
   S.playing = false;
-  S.city = generateCity(seed, mode, endless, hard);
+  S.city = generateCity(seed, mode, endless, hard, S.size);
   extendCity(S.city, 14);
   S.b = [];
   S.day = 1;
@@ -131,6 +133,28 @@ $('layers').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) setLayer(b.dataset.layer);
 });
+/* ---------- map size: Normal, Large or Huge, picked on the title screen before a mode ---------- */
+// Normal is always the default when the game loads, so a shared city code means the same city for everyone
+let pickedSize = 'normal';
+const SIZE_HINT = {
+  normal: 'The classic map. Best on phones and for comparing grades with friends.',
+  large: 'More land and a bigger city with about 1.6× the homes, so demand, income and starting money grow to match.',
+  huge: 'The biggest world: about 2.3× the homes, demand, income and starting money. Best on a laptop or tablet.'
+};
+function pickSize(size) {
+  pickedSize = MAP_SIZES[size] ? size : 'normal';
+  document.querySelectorAll('#sizeRow [data-size]').forEach(b => {
+    const on = b.dataset.size === pickedSize;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on);
+  });
+  $('sizeHint').textContent = SIZE_HINT[pickedSize];
+}
+$('sizeRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-size]');
+  if (b) pickSize(b.dataset.size);
+});
+pickSize('normal');
 function showTitle() {
   FD.after = null;
   fdEnd(false);
@@ -151,7 +175,7 @@ document.querySelectorAll('.mode').forEach(
         endless = hard || sandbox || b.dataset.mode === 'endless',
         mode = endless ? 'advanced' : b.dataset.mode;
       $('title').hidden = true;
-      newGame(mode, seed, endless, hard, !!cheat, sandbox);
+      newGame(mode, seed, endless, hard, !!cheat, sandbox, pickedSize);
       if (cheat)
         say(
           `<p><b>Cheat code accepted: you start with ${money(CHEAT_FUNDS)}.</b> After that money works as normal: building, upkeep, fuel and fines all come out of it. Everything else is unchanged, including scores and achievements.</p>`

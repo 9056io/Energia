@@ -265,10 +265,10 @@ function endGame() {
   <div class="btns"><button class="btn" id="mStay">Look at my grid</button><button class="btn" id="mCopy">Copy my result</button><button class="btn" id="mSame">Replay this city</button><button class="btn primary" id="mNew">New city</button></div>`);
   $('mCopy').onclick = async () => {
     const txt = S.hard
-      ? `ENERGIA Meltdown · ${S.city.name} (city code ${S.city.seed}): ${fmt(S.score)} points over ${survived} days, threat level ${ROMAN[threatTier(S.city, Math.max(1, S.day))]}. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
+      ? `ENERGIA Meltdown · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}): ${fmt(S.score)} points over ${survived} days, threat level ${ROMAN[threatTier(S.city, Math.max(1, S.day))]}. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
       : S.endless
-        ? `ENERGIA Endless · ${S.city.name} (city code ${S.city.seed}): survived ${survived} days. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
-        : `ENERGIA · ${S.city.name} (city code ${S.city.seed}, ${S.mode} mode): grade ${fail ? 'E' : g.g}, ${fail ? 0 : g.score}/100. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}, environment ${Math.round(t.env)}. Powering SDG 7: affordable and clean energy.`;
+        ? `ENERGIA Endless · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}): survived ${survived} days. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
+        : `ENERGIA · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}, ${S.mode} mode): grade ${fail ? 'E' : g.g}, ${fail ? 0 : g.score}/100. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}, environment ${Math.round(t.env)}. Powering SDG 7: affordable and clean energy.`;
     try {
       await navigator.clipboard.writeText(txt);
       $('mCopy').textContent = 'Copied';
@@ -279,7 +279,7 @@ function endGame() {
   $('mStay').onclick = closeModal;
   $('mSame').onclick = () => {
     closeModal();
-    newGame(S.mode, S.city.seed, S.endless, S.hard, S.cheat, S.sandbox);
+    newGame(S.mode, S.city.seed, S.endless, S.hard, S.cheat, S.sandbox, S.size);
     S.playing = true;
   };
   $('mNew').onclick = () => {

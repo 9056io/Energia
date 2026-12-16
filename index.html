@@ -219,6 +219,19 @@
           <b>Recommended order:</b> Basic → Advanced → Endless → Meltdown. Each mode builds on the one before, so play
           them in order. Every mode is open, so you can still jump ahead.
         </p>
+        <div class="sizerow" id="sizeRow" role="radiogroup" aria-labelledby="sizeLbl">
+          <span class="sizelbl" id="sizeLbl">Map size</span>
+          <span class="sizeopts"
+            ><button class="sizeopt" type="button" role="radio" data-size="normal">
+              <b>Normal</b><small>32 × 20</small></button
+            ><button class="sizeopt" type="button" role="radio" data-size="large">
+              <b>Large</b><small>40 × 25</small></button
+            ><button class="sizeopt" type="button" role="radio" data-size="huge">
+              <b>Huge</b><small>48 × 30</small>
+            </button></span
+          >
+          <span class="sizehint" id="sizeHint"></span>
+        </div>
         <div class="modes">
           <button class="mode" data-mode="basic">
             <em class="step">1 · Start here</em>

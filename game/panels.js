@@ -20,6 +20,8 @@ function biggestPlant() {
 }
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 // works on the game state S or on a saved game, which use the same field names
+// ", Large map" after a city code, so a shared code names the right map (nothing for Normal)
+const sizeNote = size => (size && size !== 'normal' && MAP_SIZES[size] ? `, ${MAP_SIZES[size].label} map` : '');
 const modeName = (g = S) =>
   g.sandbox ? 'Sandbox' : g.hard ? 'Meltdown' : g.endless ? 'Endless' : g.mode === 'advanced' ? 'Advanced' : 'Basic';
 function nextStep() {
@@ -81,7 +83,7 @@ function renderTop() {
     C = CLIMATES[c.climate];
   $('cityName').textContent = c.name;
   $('cityMeta').textContent =
-    `${C.label} · ${fmt(c.pop / 1000)}k people · ${c.coast === 'none' ? 'Inland, lake' : 'Coastal'}${c.volcanic ? ' · Volcanic' : ''} · ${modeName()} · Code ${c.seed}${S.cheat ? ' · Cheat: MONEYBAGS' : ''}`;
+    `${C.label} · ${fmt(c.pop / 1000)}k people · ${c.coast === 'none' ? 'Inland, lake' : 'Coastal'}${c.volcanic ? ' · Volcanic' : ''} · ${modeName()} · Code ${c.seed}${S.size && S.size !== 'normal' ? ' · ' + MAP_SIZES[S.size].label + ' map' : ''}${S.cheat ? ' · Cheat: MONEYBAGS' : ''}`;
   $('dayLbl').textContent = S.sandbox ? 'Sandbox day' : S.hard ? 'Meltdown day' : S.endless ? 'Endless day' : 'Day';
   $('threatMeter').hidden = !S.hard;
   if (S.hard) {
