@@ -81,6 +81,19 @@
   let fxWater = [],
     cloudSprite = null,
     ghosts = [];
+  // performance on phones and slow laptops:
+  // - qualityCap lowers the map's pixel density if frames keep running slow
+  // - placeCache keeps the green "you can build here" tiles so they aren't recomputed every frame
+  // - the map stops redrawing while it is scrolled out of view or covered by a full-screen panel
+  let qualityCap = 2,
+    cacheGen = 0,
+    placeCache = null,
+    placeSig = '',
+    mapVisible = true,
+    coveredDrawn = false,
+    perfN = 0,
+    perfSum = 0,
+    lastDraw = 0;
 
   /* ---------- sound (WebAudio, no files) ---------- */
   let actx = null,
@@ -185,9 +198,10 @@
 
   /* ---------- canvas sizing & caches ---------- */
   function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = wrap.clientWidth,
       h = wrap.clientHeight;
+    // sharp on retina screens, but capped at about 1.2 million pixels so big tablets don't redraw a huge canvas
+    dpr = Math.max(1, Math.min(2, qualityCap, window.devicePixelRatio || 1, Math.sqrt(1.2e6 / Math.max(1, w * h))));
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     tileS = canvas.width / MAP_W;
@@ -195,6 +209,8 @@
   }
   function rebuildCaches() {
     if (!S.city) return;
+    cacheGen++;
+    coveredDrawn = false;
     terrainCache = document.createElement('canvas');
     terrainCache.width = canvas.width;
     terrainCache.height = canvas.height;
@@ -317,32 +333,72 @@
   }
 
   /* ---------- drawing ---------- */
+  // true while a full-screen panel (title, academy, report) hides the map behind it
+  function mapCovered() {
+    return !$('title').hidden || !$('academy').hidden || !$('modal').hidden;
+  }
+  // if the map keeps missing its frame budget, drop to a lower pixel density (never below 1x)
+  function trackFrame(ms) {
+    const gap = ms - lastDraw;
+    lastDraw = ms;
+    if (gap <= 0 || gap > 250) return; // a paused tab or a one-off stall, not steady slowness
+    perfSum += gap;
+    if (++perfN < 90) return;
+    const avg = perfSum / perfN;
+    perfN = perfSum = 0;
+    if (avg > 20 && dpr > 1) {
+      qualityCap = Math.max(1, dpr - 0.5);
+      resize();
+    }
+  }
+  function drawPlacement(key, s) {
+    const sig = key + '|' + cacheGen + '|' + S.b.map(b => b.id).join(',');
+    if (sig !== placeSig || !placeCache) {
+      placeSig = sig;
+      placeCache = placeCache || document.createElement('canvas');
+      placeCache.width = canvas.width;
+      placeCache.height = canvas.height;
+      const g = placeCache.getContext('2d');
+      for (const t of S.city.tiles) {
+        const ok = canPlace(S.city, key, t).ok;
+        g.fillStyle = ok ? `rgba(80,230,140,${0.18 + 0.5 * siteQuality(key, t) * 0.6})` : 'rgba(10,20,30,.35)';
+        g.fillRect(t.x * s, t.y * s, s, s);
+        if (ok) {
+          g.strokeStyle = 'rgba(255,255,255,.55)';
+          g.lineWidth = 1;
+          g.strokeRect(t.x * s + 0.5, t.y * s + 0.5, s - 1, s - 1);
+        }
+      }
+    }
+    ctx.drawImage(placeCache, 0, 0);
+  }
   function frame(ms) {
-    const time = ms / 1000;
-    if (!S.city) {
-      requestAnimationFrame(frame);
+    requestAnimationFrame(frame);
+    if (!S.city || !terrainCache) return;
+    // nothing to see: skip the work, and leave the pacing stats alone
+    if (!mapVisible || document.hidden) {
+      lastDraw = 0;
       return;
     }
+    if (mapCovered()) {
+      lastDraw = 0;
+      if (coveredDrawn) return;
+      coveredDrawn = true;
+    } else {
+      coveredDrawn = false;
+      trackFrame(ms);
+    }
+    const motion = !RM.matches,
+      // reduced motion: freeze the map's moving parts (turbines, smoke, power flow, pulses) in place
+      time = motion ? ms / 1000 : 0;
     const s = tileS;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(terrainCache, 0, 0);
     if (overlayCache) ctx.drawImage(overlayCache, 0, 0);
-    const motion = !RM.matches,
-      wxId = S.city.forecast[S.day] || 'clear';
+    const wxId = S.city.forecast[S.day] || 'clear';
     if (motion && S.layer === 'none') drawWaterGlints(time, s);
     const key = S.drag?.key || S.armed;
-    if (key) {
-      for (const t of S.city.tiles) {
-        const ok = canPlace(S.city, key, t).ok;
-        ctx.fillStyle = ok ? `rgba(80,230,140,${0.18 + 0.5 * siteQuality(key, t) * 0.6})` : 'rgba(10,20,30,.35)';
-        ctx.fillRect(t.x * s, t.y * s, s, s);
-        if (ok) {
-          ctx.strokeStyle = 'rgba(255,255,255,.55)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(t.x * s + 0.5, t.y * s + 0.5, s - 1, s - 1);
-        }
-      }
-    }
+    if (key) drawPlacement(key, s);
     // night & blackout
     const h = S.hour,
       dark = S.running ? Math.max(0, 1 - Math.min(1, sunShape(h) * 2.2)) : 0;
@@ -495,7 +551,7 @@
         ctx.arc(b.x * s + s / 2, b.y * s + s / 2, s * 0.7, 0, 7);
         ctx.fill();
       }
-      const age = (ms - (b.t0 || 0)) / 350;
+      const age = motion ? (ms - (b.t0 || 0)) / 350 : 1;
       if (age < 1) {
         const k = 0.4 + 0.6 * (1 - (1 - age) ** 3) + Math.sin(age * Math.PI) * 0.12;
         ctx.save();
@@ -589,7 +645,6 @@
       ctx.fillText(f.text, f.x * s + s / 2, f.y * s - k * s * 1.4);
     }
     ctx.globalAlpha = 1;
-    requestAnimationFrame(frame);
   }
   /* ---------- map animations ---------- */
   const wrapN = (v, n) => ((v % n) + n) % n;
@@ -2350,7 +2405,9 @@
             : ch.tech === 'solar'
               ? '#e3c589'
               : '#9cc27a';
-    const loop = ms => {
+    const loop = now => {
+      // reduced motion: one still picture instead of a looping animation
+      const ms = RM.matches ? 0 : now;
       g.fillStyle = terr;
       g.fillRect(0, 0, 400, 320);
       if (ch.tech) drawSprite(g, ch.tech, 60, 20, 280, ms / 1000, 0.8, (Math.sin(ms / 1500) + 1) / 2);
@@ -2359,7 +2416,7 @@
           drawSprite(g, k, 20 + (i % 2) * 190, 10 + (i >> 1) * 150, 150, ms / 1000, 0.8, 0.6)
         );
       }
-      acAnim = requestAnimationFrame(loop);
+      if (!RM.matches) acAnim = requestAnimationFrame(loop);
     };
     acAnim = requestAnimationFrame(loop);
   }
@@ -3660,6 +3717,9 @@
     }
   });
   ro.observe(wrap);
+  // stop drawing the map while it is scrolled off screen (phones scroll down to the chart and Volta)
+  if ('IntersectionObserver' in window)
+    new IntersectionObserver(es => (mapVisible = es[es.length - 1].isIntersecting)).observe(wrap);
   document.querySelector('.volta').id = 'volta-card';
   document.querySelector('.runcard').id = 'run-card';
 
