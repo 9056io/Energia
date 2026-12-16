@@ -122,7 +122,7 @@ function dayReport(r, deb) {
   $('mOk').onclick = () => {
     closeModal();
     dayBanner();
-    if (FD.at === 'watch') setTimeout(() => fdGo('done'), 700);
+    if (FD.at === 'watch') setTimeout(() => fdGo('fx'), 700);
   };
 }
 function sdgCard(t) {

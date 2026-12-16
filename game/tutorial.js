@@ -90,10 +90,18 @@ const TOUR = [
   },
   {
     ch: 'Reading the map',
+    el: () => $('fxCtl'),
+    t: 'Animation quality',
+    b: () => `<p>The <b>Animations</b> slider sets how much moves on the map.</p>
+    <ul><li><b>Still</b>: a calm map with nothing moving.</li><li><b>Low</b>: spinning turbines, smoke and power flow only, drawn at lower resolution. Best for older phones.</li><li><b>Medium</b>: adds weather, sparkling water, glinting solar panels, warning lights and plant details.</li><li><b>High</b>: everything, including boats, night traffic, geysers and crackling substations.</li></ul>
+    <p>Until you move it, the game picks a level for your device and lowers it if things get slow.${RM.matches ? ' Your device asks for <b>reduced motion</b>, so the map stays still.' : ''}</p>`
+  },
+  {
+    ch: 'Reading the map',
     el: () => $('mapwrap'),
     t: 'The map',
     b: () => `<p>The city is the cluster of houses, offices and factories. Around it are plains, forest, hills, mountains, desert, rivers, lakes and sea. Each tile has its own sun, wind and water ratings.</p>
-    <ul><li><b>Hover</b> over a tile, or tap it, to see its ratings and what can be built there.</li><li>Tiles <b>far from the city</b> lose power on the long power lines, up to 15%.</li><li>A <b>hydro dam floods</b> a few river tiles upstream. Nothing can be built on a reservoir.</li><li>The badge in the top-left corner shows <b>today’s weather</b>.</li><li>Click a building you own to <b>inspect or sell</b> it.</li></ul>
+    <ul><li><b>Hover</b> over a tile, or tap it, to see its ratings and what can be built there.</li><li>Tiles <b>far from the city</b> lose power on the long power lines, up to 15%.</li><li>A <b>hydro dam floods</b> a few river tiles upstream. Nothing can be built on a reservoir.</li><li>The badge in the top-left corner shows <b>today’s weather</b>.</li><li>Click a building you own to <b>inspect or sell</b> it.</li><li>Power lines run from each plant to a <b>substation</b> at the city edge, then on to the city. <b>Cyan dots</b> are power going to homes and shops; <b>magenta blocks</b> on the heavier lines are power going to industry.</li></ul>
     <p>When you run a day, the map comes alive: turbines spin, smoke rises, lines glow, clouds drift with the wind, rain, snow and lightning match the weather, the sky turns gold at sunrise and sunset, and parts of the city flicker and go dark if supply runs short.</p>`
   },
   {

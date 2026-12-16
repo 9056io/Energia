@@ -234,6 +234,71 @@ h2 {
 .scale[hidden] {
   display: none;
 }
+/* animation quality slider */
+.fxctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.fxctl input {
+  width: 96px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.fxctl input:disabled {
+  cursor: not-allowed;
+}
+.fxctl b {
+  min-width: 82px;
+  color: var(--ink, inherit);
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* legend for the two kinds of power flow on the map */
+.flowkey {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 12px;
+  background: rgba(10, 30, 42, 0.78);
+  color: #fff;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.flowkey[hidden] {
+  display: none;
+}
+.flowkey span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flowkey i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+}
+.flowkey i.home {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 30%, #5ff2ff 34%);
+}
+.flowkey i.ind {
+  background: #ff4fd8;
+  transform: rotate(45deg) scale(0.9);
+}
 .scale i {
   width: 120px;
   height: 10px;

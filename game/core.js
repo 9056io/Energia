@@ -108,6 +108,25 @@ let qualityCap = 2,
   perfN = 0,
   perfSum = 0,
   lastDraw = 0;
+// animation quality, set by the slider beside the map overlays: 0 Still, 1 Low, 2 Medium, 3 High.
+// Until the player moves the slider it is "auto": phones and small laptops start on Medium, and the game
+// steps down a level if frames keep running slow. Reduced motion always wins and keeps the map still.
+const FXQ_NAMES = ['Still', 'Low', 'Medium', 'High'];
+const FXQ_HINT = [
+  'A calm, still map. Best for slow devices or if motion bothers you.',
+  'Turbines, smoke and power flow only, at lower resolution. Good for older phones.',
+  'Adds weather, water sparkle, solar glints and plant details.',
+  'Everything: boats, night traffic, geysers, sparks and denser rain.'
+];
+const fxStored = store.get('energia-fx');
+let fxAuto = fxStored === null || fxStored === undefined || fxStored === '',
+  fxQ = fxAuto
+    ? matchMedia('(pointer: coarse)').matches || innerWidth <= 700 || (navigator.hardwareConcurrency || 8) <= 4
+      ? 2
+      : 3
+    : Math.max(0, Math.min(3, +fxStored || 0));
+// the level the map actually draws at this frame
+const fxLevel = () => (RM.matches ? 0 : fxQ);
 
 /* ---------- sound (WebAudio, no files) ---------- */
 let actx = null,
@@ -152,6 +171,30 @@ function setSound(on) {
   store.set('energia-sound', on ? 'on' : 'off');
   $('soundBtn').textContent = on ? 'Sound on' : 'Sound off';
   $('soundBtn').setAttribute('aria-pressed', on);
+}
+
+/* ---------- animation quality slider ---------- */
+function setFxQ(level, manual) {
+  fxQ = Math.max(0, Math.min(3, level | 0));
+  if (manual) {
+    fxAuto = false;
+    store.set('energia-fx', String(fxQ));
+  }
+  syncFxUI();
+  resize(); // Low and Still also draw the map at 1x
+}
+function syncFxUI() {
+  const el = $('fxRange');
+  if (!el) return;
+  const rm = RM.matches;
+  el.value = rm ? 0 : fxQ;
+  el.disabled = rm;
+  const name = rm ? 'Still' : FXQ_NAMES[fxQ];
+  $('fxVal').textContent = name + (fxAuto && !rm ? ' · auto' : '');
+  el.setAttribute('aria-valuetext', name);
+  $('fxCtl').title = rm
+    ? 'Your device is set to reduce motion, so the map stays still. Change that setting to turn animations on.'
+    : FXQ_HINT[fxQ] + (fxAuto ? ' Set automatically for this device: move the slider to choose yourself.' : '');
 }
 
 /* ---------- helpers ---------- */

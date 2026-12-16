@@ -73,6 +73,13 @@
           >
             Edit map
           </button>
+          <label class="fxctl" id="fxCtl"
+            ><span>Animations</span
+            ><input type="range" id="fxRange" min="0" max="3" step="1" value="3" aria-label="Animation quality" /><b
+              id="fxVal"
+              >High</b
+            ></label
+          >
           <div class="scale" id="scale"><span>Poor</span><i></i><span>Excellent</span></div>
         </div>
         <div class="mapwrap" id="mapwrap">
@@ -85,6 +92,9 @@
           <div class="sky" id="sky"></div>
           <div class="daybanner" id="dayBanner" hidden aria-hidden="true"></div>
           <div class="inspect" id="inspect" hidden></div>
+          <div class="flowkey" id="flowKey" hidden aria-hidden="true">
+            <span><i class="home"></i>Power to homes</span><span><i class="ind"></i>Power to industry</span>
+          </div>
         </div>
         <div class="trayhead">
           <h2>Producers</h2>

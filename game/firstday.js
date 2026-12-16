@@ -6,13 +6,14 @@
    when the player does it (build something, check the chart, run the day, read the report).
    Skip it any time. The full screen tour stays in Menu › Tutorial. */
 const FD = { at: null, after: null };
-const FD_STEPS = ['hi', 'build', 'check', 'run', 'watch', 'done'];
+const FD_STEPS = ['hi', 'build', 'check', 'run', 'watch', 'fx', 'done'];
 const fdOn = () => FD.at !== null;
 const fdTarget = () =>
   ({
     build: $('tray'),
     check: document.querySelector('.gridcard'),
     run: document.querySelector('.runrow'),
+    fx: $('fxCtl'),
     done: $('nextstep')
   })[FD.at] || null;
 function fdBody() {
@@ -48,6 +49,14 @@ function fdBody() {
         t: 'Run the day',
         b: `<p>Press <b>Run day</b> to play out 24 hours. Watch the map come alive, and the evening peak around 18:00, when everyone gets home.</p><p>The <b>1×</b> button speeds it up.</p>`
       };
+    case 'fx':
+      return {
+        t: 'Too busy, or too slow?',
+        b: RM.matches
+          ? `<p>This <b>Animations</b> slider sets how much moves on the map. Your device asks for <b>reduced motion</b>, so I’ve kept the map still for you.</p>`
+          : `<p>This <b>Animations</b> slider sets how much moves on the map. It’s on <b>${FXQ_NAMES[fxQ]}</b> now.</p><p>Slide left for a calmer map and a smoother game on older phones, or right for boats, sparks, glinting panels and night traffic. Cyan dots on the lines are power going to <b>homes</b>; magenta blocks are power going to <b>industry</b>.</p>`,
+        next: 'Next'
+      };
     case 'done':
       return {
         t: 'That’s the whole loop',
@@ -68,7 +77,7 @@ function fdRender() {
   }
   const target = fdTarget(),
     n = FD_STEPS.indexOf(FD.at);
-  el.innerHTML = `<div class="fdhead"><div class="avatar" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><path d="M22 8 13 22h6l-2 10 10-15h-6z" /></svg></div><div><span>First day${n >= 1 && n <= 3 ? ` · step ${n} of 3` : n > 3 ? ' · done' : ''}</span><b>${body.t}</b></div></div>
+  el.innerHTML = `<div class="fdhead"><div class="avatar" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><path d="M22 8 13 22h6l-2 10 10-15h-6z" /></svg></div><div><span>First day${n >= 1 && n <= 3 ? ` · step ${n} of 3` : FD.at === 'fx' ? ' · one quick tip' : n > 3 ? ' · done' : ''}</span><b>${body.t}</b></div></div>
     <div class="fdbody">${body.b}</div>
     <div class="btns">${FD.at === 'done' ? '' : '<button class="skip" id="fdSkip">Skip</button>'}${body.tour ? '<button class="skip" id="fdTour">Full tour instead</button>' : '<span></span>'}${body.next ? `<button id="fdNext">${body.next}</button>` : '<em>Waiting for you…</em>'}</div>`;
   el.setAttribute('aria-label', 'First-day guide: ' + body.t.replace(/<[^>]+>/g, ''));
@@ -96,6 +105,7 @@ function fdRender() {
   if ($('fdNext'))
     $('fdNext').onclick = () => {
       if (FD.at === 'done') return fdEnd(true);
+      if (FD.at === 'fx') return fdGo('done');
       fdGo(FD.at === 'hi' ? (S.b.length ? 'check' : 'build') : 'run');
     };
 }
