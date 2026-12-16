@@ -98,6 +98,14 @@ const TOUR = [
   },
   {
     ch: 'Reading the map',
+    el: () => $('viewToggle'),
+    t: '2D and 3D views',
+    b: () => `<p>The <b>2D | 3D</b> switch changes how you see the map. <b>2D</b> is the flat map from above. <b>3D</b> is a block model of the city and its land, seen at an angle: hills and mountains stand tall, the coast sits above the sea, and houses, towers and trees are little blocks.</p>
+    <ul><li><b>Move around</b>: drag the map with the mouse, or with one finger on a touch screen.</li><li><b>Zoom</b>: scroll the mouse wheel, pinch with two fingers, or use the <b>+</b> and <b>−</b> buttons in the bottom-right corner of the map.</li><li><b>Turn</b>: the <b>⟲</b> and <b>⟳</b> buttons turn the map a quarter at a time, so you can see behind tall hills.</li><li><b>Reset</b>: <b>⌂</b> shows the whole map again.</li></ul>
+    <p>Everything works the same in both views: building, overlays, tooltips, power flow and the day’s run. The Animations slider applies to both, and the game remembers which view you chose. The map editor in Sandbox Mode uses 2D.</p>`
+  },
+  {
+    ch: 'Reading the map',
     el: () => $('mapwrap'),
     t: 'The map',
     b: () => `<p>The city is the cluster of houses, offices and factories. Around it are plains, forest, hills, mountains, desert, rivers, lakes and sea. Each tile has its own sun, wind and water ratings.</p>
