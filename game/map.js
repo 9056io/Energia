@@ -15,6 +15,16 @@ function resize() {
   tileS = canvas.width / MAP_W;
   rebuildCaches();
 }
+// a building went up or came down: redraw the terrain once, next frame, without the houses or trees under it
+let terrainPending = false;
+function terrainDirty() {
+  if (terrainPending) return;
+  terrainPending = true;
+  requestAnimationFrame(() => {
+    terrainPending = false;
+    rebuildCaches();
+  });
+}
 function rebuildCaches() {
   if (!S.city) return;
   cacheGen++;
@@ -555,7 +565,7 @@ function frame(ms) {
       ctx.strokeRect(b.x * s + s * 0.1, b.y * s + s * 0.1, s * 0.8, s * 0.8);
       ctx.restore();
       ctx.globalAlpha = 0.5;
-      drawSprite(ctx, b.key, b.x * s, b.y * s, s, time, 0, 0);
+      drawSprite(ctx, b.key, ...plantBox(b, b.x * s, b.y * s, s), time, 0, 0);
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffd24a';
       ctx.font = `700 ${Math.max(9, s * 0.32)}px Chakra Petch, sans-serif`;
@@ -566,7 +576,7 @@ function frame(ms) {
     if (S.running && S.live && S.live.trips.includes(b.id)) {
       // Meltdown breakdown: plant is offline for the day
       ctx.globalAlpha = 0.45;
-      drawSprite(ctx, b.key, b.x * s, b.y * s, s, time, 0, 0);
+      drawSprite(ctx, b.key, ...plantBox(b, b.x * s, b.y * s, s), time, 0, 0);
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#ff5a4a';
       ctx.lineWidth = Math.max(2, s * 0.1);
@@ -592,9 +602,9 @@ function frame(ms) {
       ctx.translate(b.x * s + s / 2, b.y * s + s * 0.8);
       ctx.scale(k, k);
       ctx.translate(-(b.x * s + s / 2), -(b.y * s + s * 0.8));
-      drawSprite(ctx, b.key, b.x * s, b.y * s, s, time, p, soc);
+      drawSprite(ctx, b.key, ...plantBox(b, b.x * s, b.y * s, s), time, p, soc);
       ctx.restore();
-    } else drawSprite(ctx, b.key, b.x * s, b.y * s, s, time, p, soc);
+    } else drawSprite(ctx, b.key, ...plantBox(b, b.x * s, b.y * s, s), time, p, soc);
     if (fx >= 2 && ms - (b.t0 || 0) < 900) drawBuildBurst(b, Math.max(0, (ms - b.t0) / 900), s);
     if (S.selected === b) {
       ctx.strokeStyle = '#ff6b2c';

@@ -330,7 +330,7 @@ function drawBox(ctx, px, py, w, h, d, col, roof) {
 }
 // biomes cross into each other: a few trees, sand or grass from a neighbouring biome spill over the border
 function drawSpill(ctx, city, t, s) {
-  if (OPEN_WATER.includes(t.type) || CITY.includes(t.type) || t.type === 'mountain') return;
+  if (t.b || OPEN_WATER.includes(t.type) || CITY.includes(t.type) || t.type === 'mountain') return;
   const x = t.x * s,
     y = t.y * s,
     conifer = city.climate === 'northern';
@@ -365,7 +365,24 @@ function drawSpill(ctx, city, t, s) {
     }
   });
 }
+// how a plant shares a city tile in 2D: 'roof' (solar on a factory), 'corner' (a battery among homes or
+// shops, drawn smaller in the bottom-right corner), or null (the plant takes the whole tile)
+function plantMix2D(t) {
+  const k = t.b && t.b.key;
+  if (k === 'solar' && t.type === 'industrial') return 'roof';
+  if (k === 'battery' && (t.type === 'residential' || t.type === 'commercial')) return 'corner';
+  return null;
+}
+// where a plant's sprite goes in its tile (x, y = the tile's top-left corner in pixels)
+function plantBox(b, x, y, s) {
+  const t = typeof S !== 'undefined' && S.city ? tileAt(S.city, b.x, b.y) : null;
+  return t && t.b === b && plantMix2D(t) === 'corner' ? [x + s * 0.46, y + s * 0.46, s * 0.56] : [x, y, s];
+}
 function drawFeature(ctx, city, t, s) {
+  // a power plant stands here instead of the houses, trees or factory, except where the two combine:
+  // solar panels on a factory roof, or a battery yard in the corner of a block of homes or shops
+  const mixed = t.b && plantMix2D(t);
+  if (t.b && !mixed) return;
   const x = t.x * s,
     y = t.y * s,
     h1 = hash(t.x, t.y, 1),
@@ -509,6 +526,7 @@ function drawFeature(ctx, city, t, s) {
       // four little houses with walls, a shaded side and a pitched roof
       const order = [0, 1, 2, 3];
       for (const i of order) {
+        if (mixed && i === 3) continue; // the battery yard takes this corner
         const w = s * 0.27,
           wall = s * 0.16,
           d = s * 0.07,
@@ -540,7 +558,7 @@ function drawFeature(ctx, city, t, s) {
       break;
     }
     case 'commercial': {
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < (mixed ? 2 : 3); i++) {
         const bw = s * 0.2,
           bh = s * (0.42 + hash(t.x, t.y, i + 3) * 0.38),
           d = s * 0.07,
