@@ -280,6 +280,309 @@ function isoDecor(g, city, t, cx, cy, k) {
   }
 }
 
+/* ---------- 3D power plants ----------
+   Each producer is a little block model standing on its tile, lit from the top left like the rest of the
+   diorama. (cx, cy) is the middle of the tile top, k the tile width, p the plant's output share (0..1),
+   soc the battery's charge share. Moving parts follow the Animations slider: at Still, time is 0. */
+function isoPuffs(g, x, y, k, time, col, p, fx, size = 0.07) {
+  const n = fx <= 1 ? 2 : 4;
+  for (let i = 0; i < n; i++) {
+    const kk = (time * 0.5 + i / n) % 1;
+    g.globalAlpha = (1 - kk) * 0.7 * Math.min(1, p * 2 + 0.15) * (g.baseAlpha || 1);
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(x + kk * k * 0.2, y - kk * k * 0.55, k * size * (0.6 + kk), 0, 7);
+    g.fill();
+  }
+  g.globalAlpha = g.baseAlpha || 1;
+}
+function drawPlant3D(g, key, cx, cy, k, time, p = 1, soc = 0.5, fx = 3, on = '') {
+  // on a city tile the plant becomes part of the neighbourhood instead of standing in an empty lot
+  const mix = isoMixed(g, key, cx, cy, k, soc, on);
+  if (mix === true) return;
+  const onRoof = typeof mix === 'number';
+  if (onRoof) cy = mix;
+  const at = (a, b) => [cx + (a - b) * k * 0.5, cy + (a + b) * k * 0.25],
+    C = rgbOf;
+  // a soft shadow under every plant (not on a roof)
+  if (!onRoof) {
+    g.fillStyle = 'rgba(10,20,20,.25)';
+    g.beginPath();
+    g.ellipse(cx + k * 0.06, cy + k * 0.04, k * 0.4, k * 0.17, 0, 0, 7);
+    g.fill();
+  }
+  switch (key) {
+    case 'solar': {
+      for (const [a, b] of [
+        [-0.2, -0.2],
+        [0.2, -0.2],
+        [-0.2, 0.2],
+        [0.2, 0.2]
+      ]) {
+        const [px, py] = at(a, b);
+        isoBlock(g, px, py, k, 0.05, 0.06, C('#9aa3ad'));
+        // the panel: a dark blue slab tilted towards the sun
+        const hw = k * 0.17,
+          hh = k * 0.085,
+          top = py - k * 0.06;
+        g.fillStyle = '#1d3d6b';
+        g.beginPath();
+        g.moveTo(px - hw, top);
+        g.lineTo(px, top - hh - k * 0.05);
+        g.lineTo(px + hw, top - k * 0.05);
+        g.lineTo(px, top + hh);
+        g.closePath();
+        g.fill();
+        g.fillStyle = `rgba(160,200,255,${0.25 + 0.3 * p})`;
+        g.beginPath();
+        g.moveTo(px - hw, top);
+        g.lineTo(px, top - hh - k * 0.05);
+        g.lineTo(px - hw * 0.4, top - hh * 0.6 - k * 0.03);
+        g.closePath();
+        g.fill();
+        if (fx >= 2 && p > 0.2) {
+          const kk = (time * 0.4 + hash(Math.round(px), Math.round(py), 3)) % 1;
+          if (kk < 0.15) {
+            g.fillStyle = `rgba(255,255,230,${Math.sin((kk / 0.15) * Math.PI) * 0.8})`;
+            g.beginPath();
+            g.arc(px - hw * 0.3, top - hh * 0.4, k * 0.04, 0, 7);
+            g.fill();
+          }
+        }
+      }
+      break;
+    }
+    case 'wind':
+    case 'offshore': {
+      if (key === 'offshore') isoBlock(g, cx, cy, k, 0.3, 0.08, C('#e8c547'));
+      const base = key === 'offshore' ? cy - k * 0.08 : cy,
+        h = 0.95;
+      isoBlock(g, cx, base, k, 0.08, h, C('#eef1f1'));
+      const hx = cx,
+        hy = base - h * k;
+      isoBlock(g, hx + k * 0.02, hy + k * 0.03, k, 0.14, 0.07, C('#d9dede'));
+      const a = time * (1 + p * 9);
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = 'rgba(0,0,0,.25)';
+      g.lineWidth = Math.max(0.5, k * 0.012);
+      for (let i = 0; i < 3; i++) {
+        const ang = a + i * 2.094;
+        g.save();
+        g.translate(hx - k * 0.04, hy - k * 0.02);
+        g.rotate(ang);
+        g.beginPath();
+        g.moveTo(-k * 0.025, 0);
+        g.lineTo(0, -k * 0.42);
+        g.lineTo(k * 0.025, 0);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
+      if (fx >= 2 && Math.floor(time * 1.2) % 2 === 0) {
+        g.fillStyle = '#ff3b30';
+        g.beginPath();
+        g.arc(hx + k * 0.04, hy - k * 0.03, Math.max(1, k * 0.018), 0, 7);
+        g.fill();
+      }
+      break;
+    }
+    case 'hydro': {
+      // the reservoir behind, the concrete dam wall in front, white water below
+      isoBlock(g, ...at(-0.15, -0.15), k, 0.6, 0.22, C('#2f78ab'), C('#3b8fc4'));
+      isoBlock(g, ...at(0.1, 0.1), k, 0.82, 0.3, C('#a4abb0'), C('#c9cfd2'));
+      if (p > 0.02) {
+        g.fillStyle = 'rgba(255,255,255,.85)';
+        for (let i = 0; i < (fx <= 1 ? 3 : 6); i++) {
+          const kk = (time * 1.4 + i / 6) % 1,
+            [px, py] = at(0.3, 0.3);
+          g.beginPath();
+          g.arc(px - k * 0.12 + i * k * 0.04, py - k * 0.2 + kk * k * 0.22, k * 0.03 * (1 - kk * 0.5), 0, 7);
+          g.fill();
+        }
+      }
+      break;
+    }
+    case 'gas': {
+      isoBlock(g, ...at(-0.08, 0.08), k, 0.6, 0.24, C('#c4c8cb'), C('#dfe2e4'));
+      const [sx, sy] = at(0.25, -0.22);
+      isoBlock(g, sx, sy, k, 0.12, 0.7, C('#9ea2a6'), C('#5c6064'));
+      g.fillStyle = '#d46a3c';
+      g.fillRect(sx - k * 0.06, sy - k * 0.62, k * 0.06, k * 0.04);
+      if (p > 0.02) isoPuffs(g, sx, sy - k * 0.74, k, time, '#f2f2f2', p, fx);
+      break;
+    }
+    case 'coal': {
+      const [mx, my] = at(-0.25, 0.25);
+      g.fillStyle = '#2e2b28';
+      g.beginPath();
+      g.ellipse(mx, my, k * 0.16, k * 0.08, 0, Math.PI, 0);
+      g.lineTo(mx + k * 0.16, my);
+      g.fill();
+      isoBlock(g, ...at(0, -0.05), k, 0.56, 0.22, C('#5c5651'), C('#7a736c'));
+      for (const [a, b] of [
+        [0.18, -0.3],
+        [0.32, -0.12]
+      ]) {
+        const [sx, sy] = at(a, b);
+        isoBlock(g, sx, sy, k, 0.11, 0.8, C('#6b6560'), C('#2e2b28'));
+        g.fillStyle = '#c74b3a';
+        g.fillRect(sx - k * 0.055, sy - k * 0.7, k * 0.055, k * 0.04);
+        isoPuffs(g, sx, sy - k * 0.84, k, time, '#5d5a57', p, fx, 0.09);
+      }
+      break;
+    }
+    case 'nuclear': {
+      // a cooling tower (a curved, waisted cylinder) and a domed reactor
+      const [tx, ty] = at(-0.12, -0.12),
+        r0 = k * 0.24,
+        r1 = k * 0.15,
+        r2 = k * 0.18,
+        hgt = k * 0.75;
+      const body = g.createLinearGradient(tx - r0, 0, tx + r0, 0);
+      body.addColorStop(0, '#f1f2ef');
+      body.addColorStop(0.55, '#cfd2cd');
+      body.addColorStop(1, '#9ea29c');
+      g.fillStyle = body;
+      g.beginPath();
+      g.moveTo(tx - r0, ty);
+      g.quadraticCurveTo(tx - r1 * 0.85, ty - hgt * 0.6, tx - r2, ty - hgt);
+      g.lineTo(tx + r2, ty - hgt);
+      g.quadraticCurveTo(tx + r1 * 0.85, ty - hgt * 0.6, tx + r0, ty);
+      g.ellipse(tx, ty, r0, r0 * 0.45, 0, 0, Math.PI);
+      g.fill();
+      g.fillStyle = '#6f736e';
+      g.beginPath();
+      g.ellipse(tx, ty - hgt, r2, r2 * 0.4, 0, 0, 7);
+      g.fill();
+      const [rx, ry] = at(0.25, 0.22);
+      isoBlock(g, rx, ry, k, 0.3, 0.14, C('#d8dbd6'));
+      g.fillStyle = '#e9ebe7';
+      g.beginPath();
+      g.arc(rx, ry - k * 0.18, k * 0.1, Math.PI, 0);
+      g.fill();
+      g.fillStyle = 'rgba(0,0,0,.15)';
+      g.beginPath();
+      g.arc(rx, ry - k * 0.18, k * 0.1, -Math.PI / 2, 0);
+      g.lineTo(rx, ry - k * 0.18);
+      g.fill();
+      if (p > 0.02) isoPuffs(g, tx, ty - hgt - k * 0.04, k, time, '#ffffff', p, fx, 0.13);
+      break;
+    }
+    case 'biomass': {
+      isoBlock(g, ...at(-0.1, 0.05), k, 0.52, 0.2, C('#8a6f4a'), C('#5f8a3c'));
+      // a round silo and a stack
+      const [sx, sy] = at(0.22, 0.2);
+      g.fillStyle = '#c9b98f';
+      g.fillRect(sx - k * 0.08, sy - k * 0.34, k * 0.16, k * 0.34);
+      g.fillStyle = '#a8986f';
+      g.fillRect(sx, sy - k * 0.34, k * 0.08, k * 0.34);
+      g.fillStyle = '#e2d4ab';
+      g.beginPath();
+      g.ellipse(sx, sy - k * 0.34, k * 0.08, k * 0.035, 0, 0, 7);
+      g.fill();
+      const [tx, ty] = at(0.15, -0.3);
+      isoBlock(g, tx, ty, k, 0.09, 0.6, C('#7d746a'), C('#3a3430'));
+      if (p > 0.02) isoPuffs(g, tx, ty - k * 0.64, k, time, '#d8d2c2', p, fx);
+      break;
+    }
+    case 'geothermal': {
+      isoBlock(g, ...at(0.1, 0.1), k, 0.46, 0.2, C('#b9bfc2'), C('#d7dcde'));
+      // pipes from the wells
+      g.strokeStyle = '#8e959a';
+      g.lineWidth = Math.max(1, k * 0.04);
+      g.beginPath();
+      const [w1x, w1y] = at(-0.3, -0.25),
+        [hx, hy] = at(0.05, 0.05);
+      g.moveTo(w1x, w1y - k * 0.06);
+      g.lineTo(hx, hy - k * 0.1);
+      g.stroke();
+      isoBlock(g, w1x, w1y, k, 0.12, 0.1, C('#7a3a22'), C('#f08a3c'));
+      if (p > 0.02) {
+        isoPuffs(g, w1x, w1y - k * 0.12, k, time, '#ffffff', p, fx, 0.1);
+        isoPuffs(g, hx + k * 0.1, hy - k * 0.25, k, time + 0.4, '#f4f4f4', p, fx, 0.08);
+      }
+      break;
+    }
+    case 'battery': {
+      for (const [a, b] of [
+        [-0.22, -0.05],
+        [0, 0.08],
+        [0.22, 0.21]
+      ]) {
+        const [px, py] = at(a - 0.05, b - 0.1);
+        isoBlock(g, px, py, k, 0.3, 0.2, C('#e3e7ea'), C('#f4f6f7'));
+        // charge level on the side
+        g.fillStyle = soc > 0.15 ? '#3fbf7f' : '#d9473a';
+        g.fillRect(px - k * 0.13, py - k * 0.03 - k * 0.14 * soc, k * 0.03, k * 0.14 * soc);
+      }
+      break;
+    }
+    default:
+      drawSprite(g, key, cx - k * 0.42, cy - k * 0.72, k * 0.85, time, p, soc);
+  }
+}
+
+// Plants that can be built on city tiles blend in with what was there:
+//   solar on a factory: panels cover the factory roof;
+//   batteries among homes, shops or factories: containers in the yard beside the remaining buildings;
+//   gas, coal or nuclear on industry: the plant joins the factory estate, with a warehouse kept at the back.
+// Returns true when it drew the whole plant, a new base height when the plant sits on a roof, or nothing.
+function isoMixed(g, key, cx, cy, k, soc, on) {
+  const at = (a, b) => [cx + (a - b) * k * 0.5, cy + (a + b) * k * 0.25],
+    C = rgbOf;
+  if (!CITY.includes(on)) return null;
+  const containers = spots =>
+    spots.forEach(([a, b]) => {
+      const [px, py] = at(a, b);
+      isoBlock(g, px, py, k, 0.26, 0.16, C('#e3e7ea'), C('#f4f6f7'));
+      g.fillStyle = soc > 0.15 ? '#3fbf7f' : '#d9473a';
+      g.fillRect(px - k * 0.11, py - k * 0.02 - k * 0.11 * soc, k * 0.025, k * 0.11 * soc);
+    });
+  if (key === 'battery') {
+    if (on === 'residential') {
+      for (const [a, b, i] of [
+        [-0.22, -0.2, 0],
+        [0.2, -0.22, 1]
+      ]) {
+        const [px, py] = at(a, b),
+          roof = C(['#b4553c', '#8c5a46'][i]);
+        isoBlock(g, px, py, k, 0.32, 0.12, C('#efe9dc'));
+        isoRoof(g, px, py, k, 0.32, 0.12, 0.1, roof);
+      }
+      containers([
+        [-0.12, 0.2],
+        [0.22, 0.16]
+      ]);
+    } else if (on === 'commercial') {
+      const [px, py] = at(-0.18, -0.18),
+        col = C('#6f8296');
+      isoBlock(g, px, py, k, 0.4, 0.62, col, tintRGB(col, 0.3));
+      containers([
+        [-0.1, 0.24],
+        [0.24, 0.12]
+      ]);
+    } else {
+      isoBlock(g, ...at(-0.15, -0.2), k, 0.5, 0.18, C('#8f8578'), C('#7c7368'));
+      containers([
+        [-0.12, 0.24],
+        [0.24, 0.12]
+      ]);
+    }
+    return true;
+  }
+  if (on !== 'industrial') return null;
+  if (key === 'solar') {
+    // the factory stays, and the panels go on its roof
+    const [px, py] = at(0, 0.05);
+    isoBlock(g, px, py, k, 0.86, 0.16, C('#8f8578'), C('#7c7368'));
+    return cy - k * 0.16;
+  }
+  // heavy plants join the estate: a warehouse at the back corner
+  isoBlock(g, ...at(-0.32, -0.32), k, 0.28, 0.16, C('#8f8578'), C('#7c7368'));
+  return null;
+}
+
 /* ---------- the terrain cache ---------- */
 function isoTopColor(t, plains) {
   let c;
@@ -320,6 +623,7 @@ function isoBuildCache(cam) {
   const air = S.layer === 'air',
     src = air ? airSources() : null,
     always = air || S.layer === 'sun' || S.layer === 'wind';
+  VIEW.tops = blended;
   const order = city.tiles
     .map(t => {
       const [u, v] = isoUV(t.x, t.y);
@@ -355,7 +659,7 @@ function isoBuildCache(cam) {
       t.e > 0.7 ? rock : soil
     );
     isoColumn(g, cx, ty, cs, groundTop, lvl, tc, water ? rgbOf('#2f6f99') : tc);
-    if (S.layer === 'none') isoDecor(g, city, t, cx, ty + cs * 0.25, cs);
+    if (S.layer === 'none' && !t.b) isoDecor(g, city, t, cx, ty + cs * 0.25, cs);
   }
   // a thin dark edge round the bottom of the diorama
   VIEW.sig = isoSig();
@@ -364,6 +668,92 @@ function isoBuildCache(cam) {
 const isoMaxPx = () => (fxLevel() <= 1 ? 3e6 : 9e6);
 const isoSig = () =>
   [cacheGen, VIEW.rot, S.layer, MAP_W, S.city.seed, canvas.width, canvas.height, fxLevel() <= 1].join('|');
+
+// the tile at a rotated grid position
+function isoTileAtUV(u, v) {
+  switch (VIEW.rot) {
+    case 1:
+      return tileAt(S.city, v, MAP_H - 1 - u);
+    case 2:
+      return tileAt(S.city, MAP_W - 1 - u, MAP_H - 1 - v);
+    case 3:
+      return tileAt(S.city, MAP_W - 1 - v, u);
+    default:
+      return tileAt(S.city, u, v);
+  }
+}
+// draw one tile's top layer and its blocks again, on screen, over whatever was drawn behind it
+function isoRedrawTile(g, t, k, ox, oy) {
+  const [u, v] = isoUV(t.x, t.y),
+    lvl = isoLevel(t),
+    cx = ((u - v) / 2) * k + ox,
+    ty = ((u + v) / 4 - lvl * ISO_LZ) * k + oy,
+    water = OPEN_WATER.includes(t.type) || t.type === 'river',
+    groundTop = water ? lvl - 0.15 : lvl - 0.35,
+    tc = (VIEW.tops && VIEW.tops[t.y * MAP_W + t.x]) || isoTopColor(t, CLIMATES[S.city.climate].plains);
+  isoColumn(
+    g,
+    cx,
+    ((u + v) / 4 - groundTop * ISO_LZ) * k + oy,
+    k,
+    groundTop - 0.6,
+    groundTop,
+    rgbOf('#6e5136'),
+    t.e > 0.7 ? rgbOf('#5f5145') : rgbOf('#7a5a3c')
+  );
+  isoColumn(g, cx, ty, k, groundTop, lvl, tc, water ? rgbOf('#2f6f99') : tc);
+  if (!t.b) isoDecor(g, S.city, t, cx, ty + k * 0.25, k);
+}
+
+// which tiles stand in front of a plant, and the overlay of those that can be drawn once
+function isoBuildFront(cam, fsig) {
+  VIEW.frontSig = fsig;
+  const plants = new Map(S.b.map(b => [b.x + ',' + b.y, b])),
+    plain = new Set(['deep', 'shallow', 'lake', 'river', 'beach']),
+    front = new Set(),
+    uv = new Map(S.b.map(b => [b, isoUV(b.x, b.y)]));
+  for (const b of S.b) {
+    const [u, v] = uv.get(b),
+      base = isoLevel(tileAt(S.city, b.x, b.y));
+    for (let du = 0; du <= 2; du++)
+      for (let dv = 0; dv <= 2; dv++) {
+        if (!du && !dv) continue;
+        const t = isoTileAtUV(u + du, v + dv);
+        if (!t || front.has(t) || plants.has(t.x + ',' + t.y)) continue;
+        // only tiles that stand up into the plant's picture: higher ground, or houses, trees and the like
+        if (plain.has(t.type) && isoLevel(t) <= base + 0.01) continue;
+        if (du + dv > 2 && t.type !== 'mountain' && t.type !== 'hills' && t.type !== 'commercial') continue;
+        front.add(t);
+      }
+  }
+  // a front tile with another plant close in front of it must be drawn in turn, not on top of everything
+  VIEW.frontLive = [];
+  const still = [];
+  for (const t of front) {
+    const [u, v] = isoUV(t.x, t.y);
+    const behind = S.b.some(b => {
+      const [bu, bv] = uv.get(b);
+      return bu + bv > u + v && Math.abs(bu - u) <= 4 && Math.abs(bv - v) <= 4;
+    });
+    (behind ? VIEW.frontLive : still).push(t);
+  }
+  still.sort((a, b) => {
+    const [au, av] = isoUV(a.x, a.y),
+      [bu, bv] = isoUV(b.x, b.y);
+    return au + av - (bu + bv);
+  });
+  if (!still.length || !VIEW.cache) {
+    VIEW.front = null;
+    return;
+  }
+  const c = (VIEW.front = VIEW.front || document.createElement('canvas'));
+  c.width = VIEW.cache.width;
+  c.height = VIEW.cache.height;
+  const g = c.getContext('2d'),
+    cs = VIEW.cs;
+  g.clearRect(0, 0, c.width, c.height);
+  for (const t of still) isoRedrawTile(g, t, cs, -cam.B.x0 * cs, -cam.B.y0 * cs);
+}
 
 /* ---------- picking: which tile is under a screen point ---------- */
 function isoPick(clientX, clientY) {
@@ -398,6 +788,65 @@ function isoClientPos(t) {
   const r = canvas.getBoundingClientRect(),
     [x, y] = isoPt(t.x, t.y, isoCam());
   return [r.left + (x / canvas.width) * r.width, r.top + (y / canvas.height) * r.height];
+}
+
+/* ---------- the 3D cursor ----------
+   A glass box around the whole tile, from its surface up past whatever stands on it, so the cursor wraps
+   the houses, trees or plant instead of floating flat through them. Back edges are faint, front edges bright. */
+const PLANT_H = {
+  wind: 1.15,
+  offshore: 1.2,
+  nuclear: 0.9,
+  coal: 0.95,
+  gas: 0.82,
+  biomass: 0.7,
+  hydro: 0.4,
+  geothermal: 0.45
+};
+function isoContentHeight(t) {
+  if (!t) return 0.05;
+  if (t.b) return PLANT_H[t.b.key] || 0.35;
+  return (
+    { industrial: 0.55, commercial: 0.85, residential: 0.3, forest: 0.5, mountain: 0.72, hills: 0.12 }[t.type] || 0.06
+  );
+}
+function isoCursor(cx, cy, k, h, r, g, b) {
+  const hw = k / 2,
+    hh = k / 4,
+    d = h * k,
+    L = [cx - hw, cy],
+    R = [cx + hw, cy],
+    T = [cx, cy - hh],
+    B = [cx, cy + hh],
+    up = ([x, y]) => [x, y - d],
+    line = (a, c) => (ctx.moveTo(a[0], a[1]), ctx.lineTo(c[0], c[1]));
+  // a soft glow on the tile's surface
+  ctx.fillStyle = `rgba(${r},${g},${b},.22)`;
+  isoDiamond(cx, cy, k, 1);
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, k * 0.025);
+  ctx.strokeStyle = `rgba(${r},${g},${b},.35)`;
+  ctx.beginPath();
+  (line(L, T), line(T, R), line(T, up(T))); // edges at the back
+  ctx.stroke();
+  // the box's two front faces, lightly tinted
+  ctx.fillStyle = `rgba(${r},${g},${b},.08)`;
+  ctx.beginPath();
+  ctx.moveTo(...L);
+  ctx.lineTo(...B);
+  ctx.lineTo(...R);
+  ctx.lineTo(...up(R));
+  ctx.lineTo(...up(B));
+  ctx.lineTo(...up(L));
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = Math.max(1.5, k * 0.04);
+  ctx.strokeStyle = `rgba(${r},${g},${b},.95)`;
+  ctx.beginPath();
+  (line(L, B), line(B, R)); // front edges on the ground
+  (line(L, up(L)), line(B, up(B)), line(R, up(R))); // the uprights
+  (line(up(L), up(T)), line(up(T), up(R)), line(up(R), up(B)), line(up(B), up(L))); // the lid
+  ctx.stroke();
 }
 
 /* ---------- the frame ---------- */
@@ -512,8 +961,9 @@ function frameIso(ms, time, fx, motion) {
     const [u, v] = isoUV(b.x, b.y);
     return u + v;
   };
-  for (const b of [...S.b].sort((p, q) => depth(p) - depth(q))) {
-    const d = TECH[b.key],
+  const drawOne = b => {
+    const on = tileAt(S.city, b.x, b.y).type,
+      d = TECH[b.key],
       sn = snap?.get(b.id),
       [x, y] = P(b.x, b.y),
       bx = x - s / 2,
@@ -530,17 +980,20 @@ function frameIso(ms, time, fx, motion) {
     const soc = (sn ? sn.soc : b.soc) / TECH.battery.store;
     if (b.online > S.day) {
       ctx.globalAlpha = 0.5;
-      drawSprite(ctx, b.key, bx, by, s, time, 0, 0);
+      ctx.baseAlpha = 0.5;
+      drawPlant3D(ctx, b.key, x, y, k, time, 0, 0, fx, on);
+      ctx.baseAlpha = 1;
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffd24a';
       ctx.font = `700 ${Math.max(9, s * 0.32)}px Chakra Petch, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillText(b.online - S.day + 'd', x, y - s * 0.2);
-      continue;
+      return;
     }
     if (S.running && S.live && S.live.trips.includes(b.id)) {
-      ctx.globalAlpha = 0.45;
-      drawSprite(ctx, b.key, bx, by, s, time, 0, 0);
+      ctx.globalAlpha = ctx.baseAlpha = 0.45;
+      drawPlant3D(ctx, b.key, x, y, k, time, 0, 0, fx, on);
+      ctx.baseAlpha = 1;
       ctx.globalAlpha = 1;
       ctx.strokeStyle = '#ff5a4a';
       ctx.lineWidth = Math.max(2, s * 0.1);
@@ -550,7 +1003,7 @@ function frameIso(ms, time, fx, motion) {
       ctx.moveTo(x + s * 0.3, y - s * 0.5);
       ctx.lineTo(x - s * 0.3, y);
       ctx.stroke();
-      continue;
+      return;
     }
     if (dark > 0.2 && p > 0.05 && d.kind !== 'variable') {
       ctx.fillStyle = `rgba(255,200,90,${0.25 * dark})`;
@@ -564,16 +1017,41 @@ function frameIso(ms, time, fx, motion) {
       ctx.translate(x, y);
       ctx.scale(kk, kk);
       ctx.translate(-x, -y);
-      drawSprite(ctx, b.key, bx, by, s, time, p, soc);
+      drawPlant3D(ctx, b.key, x, y, k, time, p, soc, fx, on);
       ctx.restore();
-    } else drawSprite(ctx, b.key, bx, by, s, time, p, soc);
-    if (S.selected === b) {
-      ctx.strokeStyle = '#ff6b2c';
-      ctx.lineWidth = Math.max(2, k * 0.05);
-      isoDiamond(x, y, k, 0.95);
-      ctx.stroke();
-    }
+    } else drawPlant3D(ctx, b.key, x, y, k, time, p, soc, fx, on);
+    if (S.selected === b) isoCursor(x, y, k, isoContentHeight(tileAt(S.city, b.x, b.y)), 255, 107, 44);
+  };
+  // tiles just in front of a plant are drawn again after it, so a plant never shows through the houses,
+  // factories, trees or hills that stand in front of it (and a plant never sits inside a building: the
+  // terrain leaves out the houses or factory on a tile once a plant is built there)
+  // Tiles just in front of a plant are drawn again over it, so a plant never shows through the houses,
+  // factories, trees or hills that stand in front of it. Those tiles don't change, so they are drawn once
+  // into an overlay at the terrain's resolution; only a tile that is itself behind another plant nearby
+  // has to be drawn in turn, every frame.
+  const fsig = VIEW.sig + '|' + VIEW.cs + '|' + S.b.map(b => b.id + ':' + b.x + ',' + b.y).join(';');
+  if (VIEW.frontSig !== fsig) isoBuildFront(cam, fsig);
+  const items = S.b.map(b => {
+    const [u, v] = isoUV(b.x, b.y);
+    return { d: u + v, z: 0, b };
+  });
+  for (const t of VIEW.frontLive) {
+    const [u, v] = isoUV(t.x, t.y);
+    items.push({ d: u + v, z: 1, t });
   }
+  items.sort((a, b) => a.d - b.d || a.z - b.z);
+  for (const it of items) {
+    if (it.b) drawOne(it.b);
+    else if (S.layer === 'none') isoRedrawTile(ctx, it.t, k, cam.ox, cam.oy);
+  }
+  if (VIEW.front && S.layer === 'none')
+    ctx.drawImage(
+      VIEW.front,
+      cam.B.x0 * k + cam.ox,
+      cam.B.y0 * k + cam.oy,
+      VIEW.front.width * f,
+      VIEW.front.height * f
+    );
   // smog drifting downwind
   const [wx, wy] = WIND_DIR();
   for (const b of S.b) {
@@ -604,7 +1082,9 @@ function frameIso(ms, time, fx, motion) {
     const kk = Math.max(0, (ms - g.t0) / 600),
       [x, y] = P(g.x, g.y);
     ctx.globalAlpha = 1 - kk;
-    drawSprite(ctx, g.key, x - s / 2, y - s * 0.86, s, time, 0, 0);
+    ctx.baseAlpha = 1 - kk;
+    drawPlant3D(ctx, g.key, x, y, k, time, 0, 0, fx, tileAt(S.city, g.x, g.y)?.type);
+    ctx.baseAlpha = 1;
     ctx.globalAlpha = 1;
   }
   if (fx >= 2) drawWeather(S.city.forecast[S.day] || 'clear', time, s, dark, fx);
@@ -624,12 +1104,30 @@ function frameIso(ms, time, fx, motion) {
   }
   if (S.hover && !S.running) {
     const [x, y] = P(S.hover.x, S.hover.y);
-    ctx.strokeStyle = 'rgba(255,255,255,.95)';
-    ctx.lineWidth = Math.max(1.5, k * 0.04);
-    isoDiamond(x, y, k, 0.95);
-    ctx.stroke();
-    if (key && canPlace(S.city, key, S.hover).ok)
-      drawSprite(ctx, key, x - s / 2, y - s * 0.86, s, time, 0.6, 0.5, true);
+    isoCursor(x, y, k, isoContentHeight(S.hover), 255, 255, 255);
+    // whatever stands in front of the tile is drawn again, so the box tucks behind it like a real object
+    const [hu, hv] = isoUV(S.hover.x, S.hover.y),
+      redo = [];
+    for (let du = 0; du <= 3; du++)
+      for (let dv = 0; dv <= 3; dv++) {
+        if (!du && !dv) continue;
+        const t = isoTileAtUV(hu + du, hv + dv);
+        if (!t) continue;
+        const rise = isoLevel(t) - isoLevel(S.hover);
+        if (t.b || rise > 0.2 || (isoContentHeight(t) > 0.1 && du + dv <= 2)) redo.push({ t, d: du + dv });
+      }
+    redo.sort((a, b) => a.d - b.d);
+    if (S.layer === 'none')
+      for (const { t } of redo) {
+        if (t.b) {
+          if (t.b.online <= S.day) drawOne(t.b);
+        } else isoRedrawTile(ctx, t, k, cam.ox, cam.oy);
+      }
+    if (key && canPlace(S.city, key, S.hover).ok) {
+      ctx.globalAlpha = ctx.baseAlpha = 0.7;
+      drawPlant3D(ctx, key, x, y, k, time, 0.6, 0.5, fx, S.hover.type);
+      ctx.globalAlpha = ctx.baseAlpha = 1;
+    }
   }
   S.floats = S.floats.filter(f => ms - f.t0 < 1600);
   for (const f of S.floats) {

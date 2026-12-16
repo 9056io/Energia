@@ -218,6 +218,7 @@ function addBuilding(key, t, props) {
   Object.assign(b, props, { link: nearestCity(t) });
   t.b = b;
   S.b.push(b);
+  terrainDirty();
   if (key === 'hydro') {
     b.flood = floodTiles(S.city, t);
     b.flood.forEach(f => (f.flooded = b.id));
@@ -298,6 +299,7 @@ function remove(b) {
   if (!RM.matches) ghosts.push({ key: b.key, x: b.x, y: b.y, t0: performance.now() });
   (b.flood || []).forEach(f => delete f.flooded);
   tileAt(S.city, b.x, b.y).b = null;
+  terrainDirty();
   S.selected = null;
   closeInspect();
   toastVolta(
