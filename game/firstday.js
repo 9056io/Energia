@@ -6,7 +6,7 @@
    when the player does it (build something, check the chart, run the day, read the report).
    Skip it any time. The full screen tour stays in Menu › Tutorial. */
 const FD = { at: null, after: null };
-const FD_STEPS = ['hi', 'build', 'check', 'run', 'watch', 'fx', 'done'];
+const FD_STEPS = ['hi', 'view', 'build', 'check', 'run', 'watch', 'fx', 'done'];
 const fdOn = () => FD.at !== null;
 const fdTarget = () =>
   ({
@@ -14,6 +14,7 @@ const fdTarget = () =>
     check: document.querySelector('.gridcard'),
     run: document.querySelector('.runrow'),
     fx: $('fxCtl'),
+    view: $('viewToggle'),
     done: $('nextstep')
   })[FD.at] || null;
 function fdBody() {
@@ -57,6 +58,12 @@ function fdBody() {
           : `<p>This <b>Animations</b> slider sets how much moves on the map. It’s on <b>${FXQ_NAMES[fxQ]}</b> now.</p><p>Slide left for a calmer map and a smoother game on older phones, or right for boats, sparks, glinting panels and night traffic. Cyan dots on the lines are power going to <b>homes</b>; magenta blocks are power going to <b>industry</b>.</p>`,
         next: 'Next'
       };
+    case 'view':
+      return {
+        t: 'Flat map or 3D?',
+        b: `<p>This <b>2D | 3D</b> switch turns the map into a 3D block model of ${esc(S.city.name)}, seen at an angle.</p><ul><li><b>Move</b>: drag the map (one finger on a phone).</li><li><b>Zoom</b>: scroll, pinch, or the <b>+</b> and <b>−</b> buttons in the map’s corner.</li><li><b>Turn</b>: the <b>⟲ ⟳</b> buttons turn the map a quarter at a time; <b>⌂</b> shows the whole map again.</li></ul><p>Building works the same in both views: drag a card, or tap a card and then a tile. Try 3D now if you like, then press <b>Next</b> and we’ll build.</p>`,
+        next: 'Next'
+      };
     case 'done':
       return {
         t: 'That’s the whole loop',
@@ -77,7 +84,7 @@ function fdRender() {
   }
   const target = fdTarget(),
     n = FD_STEPS.indexOf(FD.at);
-  el.innerHTML = `<div class="fdhead"><div class="avatar" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><path d="M22 8 13 22h6l-2 10 10-15h-6z" /></svg></div><div><span>First day${n >= 1 && n <= 3 ? ` · step ${n} of 3` : FD.at === 'fx' ? ' · one quick tip' : n > 3 ? ' · done' : ''}</span><b>${body.t}</b></div></div>
+  el.innerHTML = `<div class="fdhead"><div class="avatar" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><path d="M22 8 13 22h6l-2 10 10-15h-6z" /></svg></div><div><span>First day${n >= 2 && n <= 4 ? ` · step ${n - 1} of 3` : FD.at === 'view' ? ' · before we start' : FD.at === 'fx' ? ' · one quick tip' : n > 4 ? ' · done' : ''}</span><b>${body.t}</b></div></div>
     <div class="fdbody">${body.b}</div>
     <div class="btns">${FD.at === 'done' ? '' : '<button class="skip" id="fdSkip">Skip</button>'}${body.tour ? '<button class="skip" id="fdTour">Full tour instead</button>' : '<span></span>'}${body.next ? `<button id="fdNext">${body.next}</button>` : '<em>Waiting for you…</em>'}</div>`;
   el.setAttribute('aria-label', 'First-day guide: ' + body.t.replace(/<[^>]+>/g, ''));
@@ -106,7 +113,8 @@ function fdRender() {
     $('fdNext').onclick = () => {
       if (FD.at === 'done') return fdEnd(true);
       if (FD.at === 'fx') return fdGo('done');
-      fdGo(FD.at === 'hi' ? (S.b.length ? 'check' : 'build') : 'run');
+      if (FD.at === 'hi') return fdGo('view');
+      fdGo(FD.at === 'view' ? (S.b.length ? 'check' : 'build') : 'run');
     };
 }
 function fdPlace(target) {
