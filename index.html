@@ -73,6 +73,18 @@
           >
             Edit map
           </button>
+          <div class="viewtoggle" id="viewToggle" role="group" aria-label="Map view">
+            <button type="button" data-view="2d" aria-pressed="true" class="on" title="Flat map seen from above">
+              2D</button
+            ><button
+              type="button"
+              data-view="3d"
+              aria-pressed="false"
+              title="Block map seen at an angle. Drag to move, scroll or pinch to zoom"
+            >
+              3D
+            </button>
+          </div>
           <label class="fxctl" id="fxCtl"
             ><span>Animations</span
             ><input type="range" id="fxRange" min="0" max="3" step="1" value="3" aria-label="Animation quality" /><b
@@ -88,6 +100,13 @@
             tabindex="0"
             aria-label="City map. Drag producers here to build, or focus the map and use the arrow keys and Enter."
           ></canvas>
+          <div class="isoctl" id="isoCtl" role="group" aria-label="3D view controls" hidden>
+            <button type="button" data-act="left" title="Turn the map left" aria-label="Turn left">⟲</button
+            ><button type="button" data-act="right" title="Turn the map right" aria-label="Turn right">⟳</button
+            ><button type="button" data-act="out" title="Zoom out" aria-label="Zoom out">−</button
+            ><button type="button" data-act="in" title="Zoom in" aria-label="Zoom in">+</button
+            ><button type="button" data-act="home" title="Show the whole map" aria-label="Reset view">⌂</button>
+          </div>
           <div class="tip" id="tip" hidden></div>
           <div class="sky" id="sky"></div>
           <div class="daybanner" id="dayBanner" hidden aria-hidden="true"></div>
@@ -307,6 +326,7 @@
     <script src="mapimport.js"></script>
     <script src="game/core.js"></script>
     <script src="game/map.js"></script>
+    <script src="game/iso.js"></script>
     <script src="game/effects.js"></script>
     <script src="game/build.js"></script>
     <script src="game/panels.js"></script>

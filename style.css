@@ -234,6 +234,61 @@ h2 {
 .scale[hidden] {
   display: none;
 }
+/* 2D / 3D map view switch */
+.viewtoggle {
+  display: flex;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+}
+.viewtoggle button {
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  padding: 0 14px;
+  min-height: 36px;
+  font: 700 14px var(--hd);
+  color: var(--muted);
+  cursor: pointer;
+}
+.viewtoggle button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* turn and zoom buttons over the 3D map */
+.isoctl {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 4px;
+  z-index: 3;
+}
+.isoctl[hidden] {
+  display: none;
+}
+.isoctl button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(8, 20, 28, 0.72);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.isoctl button:hover {
+  background: rgba(8, 20, 28, 0.9);
+}
+.mapwrap.iso canvas {
+  cursor: grab;
+}
+.mapwrap.iso canvas:active {
+  cursor: grabbing;
+}
 /* animation quality slider */
 .fxctl {
   display: flex;

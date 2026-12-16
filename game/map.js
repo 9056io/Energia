@@ -217,6 +217,8 @@ function flowDot(x, y, ind, r) {
   }
 }
 function drawPowerFlow(snap, time, s, dark, fx) {
+  // where a tile's middle is on screen: the 2D grid, or the 3D view's projection while it draws
+  const pt = mapPt || ((x, y) => [x * s + s / 2, y * s + s / 2]);
   const share = industryShare(S.running ? S.hour : 18),
     feeders = new Map(),
     subs = new Map(),
@@ -226,10 +228,8 @@ function drawPowerFlow(snap, time, s, dark, fx) {
     const d = TECH[b.key],
       sn = snap?.get(b.id),
       flow = sn ? Math.max(0, sn.now) / d.cap : S.running ? 0 : 0.35;
-    const x1 = b.x * s + s / 2,
-      y1 = b.y * s + s / 2,
-      x2 = b.link.x * s + s / 2,
-      y2 = b.link.y * s + s / 2,
+    const [x1, y1] = pt(b.x, b.y),
+      [x2, y2] = pt(b.link.x, b.link.y),
       len = Math.hypot(x2 - x1, y2 - y1);
     ctx.strokeStyle = 'rgba(30,40,48,.5)';
     ctx.lineWidth = Math.max(1, s * 0.06);
@@ -278,10 +278,8 @@ function drawPowerFlow(snap, time, s, dark, fx) {
   if (!subs.size) return;
   const peak = Math.max(1, ...[...feeders.values()].map(e => e.mw));
   for (const e of feeders.values()) {
-    const x1 = e.from.x * s + s / 2,
-      y1 = e.from.y * s + s / 2,
-      x2 = e.to.x * s + s / 2,
-      y2 = e.to.y * s + s / 2,
+    const [x1, y1] = pt(e.from.x, e.from.y),
+      [x2, y2] = pt(e.to.x, e.to.y),
       len = Math.hypot(x2 - x1, y2 - y1),
       load = e.mw / peak;
     if (len > s * 0.5) {
@@ -320,8 +318,7 @@ function drawPowerFlow(snap, time, s, dark, fx) {
   }
   // substations: little grey boxes where plant lines meet the city, crackling now and then at High quality
   for (const t of subs.values()) {
-    const cx = t.x * s + s / 2,
-      cy = t.y * s + s / 2,
+    const [cx, cy] = pt(t.x, t.y),
       z = s * 0.2;
     ctx.fillStyle = '#39444c';
     ctx.fillRect(cx - z, cy - z, z * 2, z * 2);
@@ -457,6 +454,10 @@ function frame(ms) {
     // Still quality or reduced motion: freeze the map's moving parts (turbines, smoke, power flow, pulses) in place
     time = motion ? ms / 1000 : 0;
   spriteFx = fx;
+  if (VIEW.three) {
+    frameIso(ms, time, fx, motion);
+    return;
+  }
   const s = tileS;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(terrainCache, 0, 0);

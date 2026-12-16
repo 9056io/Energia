@@ -86,6 +86,8 @@ function newGame(mode, seed, endless = false, hard = false, cheat = false, sandb
   seed = seed || Math.floor(Math.random() * 90000) + 10000;
   S.playing = false;
   S.city = generateCity(seed, mode, endless, hard, S.size);
+  VIEW.rot = 0;
+  isoResetView();
   extendCity(S.city, 14);
   S.b = [];
   S.day = 1;
