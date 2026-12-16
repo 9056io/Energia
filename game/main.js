@@ -215,6 +215,9 @@ $('soundBtn').onclick = () => {
   if (soundOn) sfx('build');
 };
 setSound(soundOn);
+$('fxRange').oninput = e => setFxQ(+e.target.value, true);
+if (RM.addEventListener) RM.addEventListener('change', () => setFxQ(fxQ));
+syncFxUI();
 $('speedBtn').onclick = () => {
   S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 4 : 1;
   $('speedBtn').textContent = S.speed + '×';

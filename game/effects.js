@@ -77,7 +77,7 @@ function drawBreakdown(b, time, s) {
   }
   ctx.stroke();
 }
-function drawWeather(w, time, s, dark) {
+function drawWeather(w, time, s, dark, fx = 3) {
   const W = canvas.width,
     H = canvas.height,
     [wx, wy] = WIND_DIR(),
@@ -100,7 +100,7 @@ function drawWeather(w, time, s, dark) {
   }
   if (w === 'storm') {
     // slanting rain, heavier while the day runs
-    const n = live ? 150 : 60,
+    const n = (live ? 150 : 60) * (fx >= 3 ? 1 : 0.55),
       len = s * 0.6,
       dx = wx * s * 0.35;
     ctx.strokeStyle = 'rgba(205,225,240,.45)';
@@ -139,7 +139,7 @@ function drawWeather(w, time, s, dark) {
     // gently falling snow
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     const z = Math.max(2, s * 0.09);
-    for (let i = 0; i < (live ? 90 : 45); i++) {
+    for (let i = 0; i < (live ? 90 : 45) * (fx >= 3 ? 1 : 0.55); i++) {
       const y = wrapN(hash(i, 6, 19) * H + time * s * 1.1, H),
         x = wrapN(hash(i, 5, 19) * W + Math.sin(time * 1.3 + i) * s * 0.4 + time * wx * s * 0.4, W);
       ctx.fillRect(x, y, z, z);

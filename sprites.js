@@ -250,6 +250,10 @@ function drawTerrain(ctx, city, s) {
   }
 }
 
+/* How much extra detail sprites animate: 0 Still, 1 Low, 2 Medium, 3 High. The game sets it from the
+   animation-quality slider every frame; 2+ adds glints, lights and plant details, 3 adds the busiest effects. */
+let spriteFx = 3;
+
 /* Sprite for a producer centred in a tile box (x,y = top-left, s = size). p = output share 0..1, soc = battery share */
 function drawSprite(ctx, key, x, y, s, time, p = 1, soc = 0.5, ghost = false) {
   ctx.save();
@@ -499,5 +503,288 @@ function drawSprite(ctx, key, x, y, s, time, p = 1, soc = 0.5, ghost = false) {
       break;
     }
   }
+  if (!ghost && time && spriteFx >= 2) drawSpriteFx(ctx, key, x, y, s, time, p, soc);
   ctx.restore();
+}
+
+/* Extra life on top of each producer at Medium and High animation quality. Every tile gets its own
+   phase so a field of identical plants doesn't blink in lockstep. */
+function drawSpriteFx(ctx, key, x, y, s, time, p, soc) {
+  const ph = hash(Math.round(x / s), Math.round(y / s), 31),
+    hi = spriteFx >= 3,
+    lw = v => Math.max(0.6, s * v);
+  // a small blinking light, e.g. an aviation beacon or a status LED
+  const blink = (bx, by, col, rate, r = 0.035) => {
+    const k = (time * rate + ph) % 1;
+    if (k > 0.35) return;
+    const a = Math.sin((k / 0.35) * Math.PI);
+    ctx.globalAlpha = a * 0.35;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(bx, by, s * r * 3, 0, 7);
+    ctx.fill();
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(1, s * r), 0, 7);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  // a four-point twinkle star
+  const star = (sx, sy, r, a) => {
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#fffbe8';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - r);
+    ctx.quadraticCurveTo(sx, sy, sx + r, sy);
+    ctx.quadraticCurveTo(sx, sy, sx, sy + r);
+    ctx.quadraticCurveTo(sx, sy, sx - r, sy);
+    ctx.quadraticCurveTo(sx, sy, sx, sy - r);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  switch (key) {
+    case 'solar': {
+      if (p < 0.05) break;
+      // a band of sunlight sweeps across each panel, then a sparkle flashes on its corner
+      for (let r = 0; r < 2; r++)
+        for (let q = 0; q < 2; q++) {
+          const px = x + s * (0.1 + q * 0.42),
+            py = y + s * (0.2 + r * 0.34),
+            k = (time * 0.32 + ph + (q + r) * 0.09) % 1;
+          if (k < 0.3) {
+            const f = k / 0.3;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(px, py + s * 0.26);
+            ctx.lineTo(px + s * 0.08, py);
+            ctx.lineTo(px + s * 0.4, py);
+            ctx.lineTo(px + s * 0.34, py + s * 0.26);
+            ctx.clip();
+            const bx = px - s * 0.15 + f * s * 0.6;
+            ctx.globalAlpha = Math.min(1, p * 1.4) * Math.sin(f * Math.PI) * 0.75;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(bx, py + s * 0.26);
+            ctx.lineTo(bx + s * 0.1, py);
+            ctx.lineTo(bx + s * 0.16, py);
+            ctx.lineTo(bx + s * 0.06, py + s * 0.26);
+            ctx.fill();
+            ctx.restore();
+          }
+          if (k > 0.24 && k < 0.36 && p > 0.3) {
+            const f = (k - 0.24) / 0.12;
+            star(px + s * 0.38, py + s * 0.02, s * 0.11 * Math.sin(f * Math.PI), Math.min(1, p * 1.2));
+          }
+        }
+      break;
+    }
+    case 'wind':
+    case 'offshore': {
+      const hx = x + s * 0.5,
+        hy = y + s * 0.3;
+      // faint rotor disc: the blur of fast-turning blades
+      if (p > 0.15) {
+        ctx.globalAlpha = Math.min(0.16, p * 0.18);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(hx, hy, s * 0.33, 0, 7);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // red aviation beacon on the nacelle
+      blink(hx, hy - s * 0.06, '#ff3b30', 0.8, 0.028);
+      if (hi && p > 0.25) {
+        // gusts streaking past the tower
+        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.lineWidth = lw(0.022);
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const k = (time * (0.6 + p) + ph + i / 3) % 1,
+            gy = y + s * (0.12 + i * 0.24 + hash(i, 1, Math.floor(time * (0.6 + p) + ph + i / 3)) * 0.1),
+            gx = x - s * 0.2 + k * s * 1.4,
+            len = s * 0.22 * Math.sin(k * Math.PI);
+          ctx.moveTo(gx, gy);
+          ctx.lineTo(gx + len, gy);
+        }
+        ctx.stroke();
+      }
+      if (key === 'offshore') {
+        // swell rolling round the foundation
+        ctx.strokeStyle = 'rgba(255,255,255,.7)';
+        ctx.lineWidth = lw(0.03);
+        ctx.beginPath();
+        const bob = Math.sin(time * 2 + ph * 6) * s * 0.03;
+        for (const sx of [0.18, 0.58]) {
+          const ox = Math.sin(time * 0.9 + sx * 9) * s * 0.04;
+          ctx.moveTo(x + s * sx + ox, y + s * 0.95 + bob);
+          ctx.quadraticCurveTo(
+            x + s * (sx + 0.1) + ox,
+            y + s * 0.89 + bob,
+            x + s * (sx + 0.2) + ox,
+            y + s * 0.95 + bob
+          );
+        }
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'hydro': {
+      // ripples crossing the reservoir behind the dam
+      ctx.strokeStyle = 'rgba(255,255,255,.4)';
+      ctx.lineWidth = lw(0.02);
+      ctx.beginPath();
+      for (let i = 0; i < 2; i++) {
+        const k = (time * 0.25 + ph + i / 2) % 1,
+          rx = x + s * (0.12 + k * 0.6),
+          ry = y + s * (0.1 + i * 0.08);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + s * 0.14, ry);
+      }
+      ctx.stroke();
+      if (hi && p > 0.02) {
+        // mist rising from the spillway
+        for (let i = 0; i < 4; i++) {
+          const k = (time * 0.7 + ph + i / 4) % 1;
+          ctx.fillStyle = `rgba(235,245,255,${0.35 * (1 - k)})`;
+          ctx.beginPath();
+          ctx.arc(x + s * (0.4 + (hash(i, 2, 31) - 0.5) * 0.3), y + s * (0.9 - k * 0.2), s * (0.04 + k * 0.08), 0, 7);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'gas': {
+      blink(x + s * 0.71, y + s * 0.19, '#ff7a3c', 0.6, 0.025);
+      if (p > 0.05) {
+        // the turbine hall window glows with the load
+        ctx.fillStyle = `rgba(255,190,90,${0.35 + 0.35 * p + 0.15 * Math.sin(time * 9 + ph * 7)})`;
+        ctx.fillRect(x + s * 0.32, y + s * 0.6, s * 0.12, s * 0.06);
+      }
+      if (hi && p > 0.05) {
+        // heat shimmer above the stack
+        ctx.strokeStyle = 'rgba(255,255,255,.28)';
+        ctx.lineWidth = lw(0.02);
+        ctx.beginPath();
+        for (let i = 0; i < 2; i++) {
+          const k = (time * 0.9 + ph + i / 2) % 1,
+            yy = y + s * (0.12 - k * 0.3);
+          ctx.moveTo(x + s * 0.64, yy);
+          ctx.quadraticCurveTo(x + s * 0.71, yy - s * 0.05 * Math.sin(time * 6 + i), x + s * 0.78, yy);
+        }
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'coal': {
+      // furnace mouth flickering orange
+      const f = 0.55 + 0.3 * Math.sin(time * 11 + ph * 5) + 0.15 * Math.sin(time * 23);
+      ctx.fillStyle = `rgba(255,${120 + 60 * f},40,${0.5 + 0.4 * f})`;
+      ctx.beginPath();
+      ctx.arc(x + s * 0.22, y + s * 0.86, s * 0.07, Math.PI, 0);
+      ctx.fill();
+      blink(x + s * 0.725, y + s * 0.16, '#ff3b30', 0.7, 0.022);
+      if (hi) {
+        // coal wagons trundling in on the conveyor
+        ctx.strokeStyle = '#4a4541';
+        ctx.lineWidth = lw(0.03);
+        ctx.beginPath();
+        ctx.moveTo(x + s * 0.02, y + s * 0.62);
+        ctx.lineTo(x + s * 0.08, y + s * 0.58);
+        ctx.stroke();
+        ctx.fillStyle = '#1e1c1a';
+        for (let i = 0; i < 3; i++) {
+          const k = (time * 0.4 + i / 3) % 1;
+          ctx.fillRect(x - s * 0.06 + k * s * 0.14, y + s * (0.6 - k * 0.04) - s * 0.03, s * 0.04, s * 0.03);
+        }
+      }
+      break;
+    }
+    case 'nuclear': {
+      // the band round the cooling tower pulses
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(time * 2 + ph * 6);
+      ctx.fillStyle = '#d7bcff';
+      ctx.fillRect(x + s * 0.27, y + s * 0.32, s * 0.3, s * 0.04);
+      ctx.globalAlpha = 1;
+      blink(x + s * 0.8, y + s * 0.62, '#7bf0ff', 0.5, 0.025);
+      if (hi && p > 0.05) {
+        // extra plume billowing off the tower top
+        for (let i = 0; i < 3; i++) {
+          const k = (time * 0.22 + ph + i / 3) % 1;
+          ctx.fillStyle = `rgba(255,255,255,${0.45 * (1 - k)})`;
+          ctx.beginPath();
+          ctx.arc(x + s * (0.42 + k * 0.35), y + s * (0.12 - k * 0.45), s * (0.08 + k * 0.16), 0, 7);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'geothermal': {
+      // a bubbling hot pool beside the plant
+      ctx.fillStyle = '#5fb7c9';
+      ctx.beginPath();
+      ctx.ellipse(x + s * 0.24, y + s * 0.38, s * 0.12, s * 0.05, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      for (let i = 0; i < 3; i++) {
+        const k = (time * 1.6 + ph + i / 3) % 1;
+        ctx.beginPath();
+        ctx.arc(x + s * (0.17 + i * 0.07), y + s * 0.38 - k * s * 0.03, s * 0.018 * (1 - k) + 0.4, 0, 7);
+        ctx.fill();
+      }
+      if (hi) {
+        // now and then a geyser shoots up from the pool
+        const cyc = time / 6 + ph,
+          k = (cyc - Math.floor(cyc)) / 0.25;
+        if (k < 1) {
+          const hgt = s * 0.45 * Math.sin(k * Math.PI);
+          ctx.fillStyle = 'rgba(240,250,255,.85)';
+          ctx.beginPath();
+          ctx.moveTo(x + s * 0.2, y + s * 0.38);
+          ctx.quadraticCurveTo(x + s * 0.24, y + s * 0.38 - hgt * 1.2, x + s * 0.28, y + s * 0.38);
+          ctx.fill();
+          ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - k)})`;
+          ctx.beginPath();
+          ctx.arc(x + s * 0.24, y + s * 0.38 - hgt, s * (0.05 + k * 0.08), 0, 7);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'biomass': {
+      if (p > 0.02) {
+        const f = 0.6 + 0.4 * Math.sin(time * 13 + ph * 9);
+        ctx.fillStyle = `rgba(255,${130 + 70 * f},50,${0.6 + 0.3 * f})`;
+        ctx.fillRect(x + s * 0.27, y + s * 0.66, s * 0.1, s * 0.16);
+      }
+      if (hi && p > 0.02) {
+        // embers drifting up from the chimney
+        for (let i = 0; i < 4; i++) {
+          const k = (time * 0.8 + ph + i / 4) % 1;
+          ctx.fillStyle = `rgba(255,${150 + 80 * (1 - k)},60,${1 - k})`;
+          ctx.fillRect(
+            x + s * (0.66 + Math.sin(time * 3 + i) * 0.05),
+            y + s * (0.2 - k * 0.35),
+            Math.max(1, s * 0.03),
+            Math.max(1, s * 0.03)
+          );
+        }
+      }
+      break;
+    }
+    case 'battery': {
+      // energy shimmering along the charge bar, and a status light
+      const w = s * 0.74 * Math.max(0.02, soc),
+        k = (time * 0.7 + ph) % 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + s * 0.11, y + s * 0.13, w, s * 0.08);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.fillRect(x + s * 0.11 + k * w - s * 0.06, y + s * 0.13, s * 0.06, s * 0.08);
+      ctx.restore();
+      for (let i = 0; i < 2; i++)
+        blink(x + s * 0.8, y + s * (0.34 + i * 0.28), soc > 0.15 ? '#3fe08a' : '#ff5a4a', 0.9, 0.02);
+      break;
+    }
+  }
 }
