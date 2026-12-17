@@ -861,6 +861,10 @@ function isoDiamond(cx, cy, k, f = 1) {
   ctx.closePath();
 }
 function frameIso(ms, time, fx, motion) {
+  isoScene(ms, time, fx, motion);
+  if (VIEW.turn) isoTurnFrame(ms, motion);
+}
+function isoScene(ms, time, fx, motion) {
   const cam = isoCam(),
     k = cam.scale,
     W = canvas.width,
@@ -878,11 +882,9 @@ function frameIso(ms, time, fx, motion) {
       VIEW.sig = '';
     }, 180);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#1d4f6b');
-  bg.addColorStop(1, '#0d2533');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
+  // while the map turns, the scene is drawn on a clear canvas and then swung into place (isoTurnFrame)
+  if (VIEW.turn) ctx.clearRect(0, 0, W, H);
+  else isoSky(W, H);
   const f = k / VIEW.cs;
   ctx.drawImage(VIEW.cache, cam.B.x0 * k + cam.ox, cam.B.y0 * k + cam.oy, VIEW.cache.width * f, VIEW.cache.height * f);
   const P = (x, y, up = 0) => isoPt(x, y, cam, up);
@@ -1191,7 +1193,27 @@ function isoZoomAt(factor, px, py) {
   VIEW.cy = wy - (py - canvas.height / 2) / scale;
   isoClamp();
 }
+function isoSky(W, H) {
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1d4f6b');
+  bg.addColorStop(1, '#0d2533');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+}
+/* Turning the map. The view jumps a quarter turn in one step, but the eye sees a smooth swing: the last frame
+   before the turn and the live frames after it are drawn flat, then each is swung round the middle of the
+   screen. Spinning a flat iso picture round its centre means warping it by A·R(a)·A⁻¹, where A takes the
+   ground grid to the screen (half a tile across, a quarter down) and R turns the grid by a. The old picture
+   swings from 0 to a quarter turn and fades out; the new one swings in from a quarter turn back and fades in.
+   Heights lean a little during the swing, which reads as motion; it lasts well under half a second. */
+const ISO_TURN_MS = 420;
 function isoRotate(dir) {
+  if (VIEW.turn && VIEW.turn.from) VIEW.turn = null; // a second press finishes the first turn at once
+  // Still quality or reduced motion: turn at once
+  if (typeof fxLevel === 'function' && fxLevel() === 0) return isoTurnNow(dir);
+  VIEW.turn = { dir, from: null, t0: 0 };
+}
+function isoTurnNow(dir) {
   // turn round the tile at the middle of the screen
   const mid = isoPick(...isoCanvasToClient(canvas.width / 2, canvas.height / 2)) || S.city.center;
   VIEW.rot = (VIEW.rot + dir + 4) % 4;
@@ -1200,6 +1222,62 @@ function isoRotate(dir) {
   VIEW.cx = wx;
   VIEW.cy = wy + 0.25;
   isoClamp();
+}
+function isoTurnFrame(ms, motion) {
+  const T = VIEW.turn,
+    W = canvas.width,
+    H = canvas.height;
+  if (!T.from) {
+    // the first frame: keep the view as it was, then turn
+    T.from = document.createElement('canvas');
+    T.from.width = W;
+    T.from.height = H;
+    T.from.getContext('2d').drawImage(canvas, 0, 0);
+    T.now = document.createElement('canvas');
+    T.t0 = ms;
+    isoTurnNow(T.dir);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    isoSky(W, H);
+    ctx.drawImage(T.from, 0, 0);
+    return;
+  }
+  const e = Math.min(1, (ms - T.t0) / ISO_TURN_MS);
+  if (e >= 1 || !motion || T.from.width !== W || T.from.height !== H) {
+    // done: the scene already on the canvas is the turned view; put the sky behind it
+    VIEW.turn = null;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'destination-over';
+    isoSky(W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+  if (T.now.width !== W || T.now.height !== H) {
+    T.now.width = W;
+    T.now.height = H;
+  }
+  const g = T.now.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  g.drawImage(canvas, 0, 0);
+  const q = e < 0.5 ? 4 * e * e * e : 1 - (-2 * e + 2) ** 3 / 2, // ease in and out
+    full = (T.dir * Math.PI) / 2,
+    // A·R(a)·A⁻¹ with A = [[1/2,-1/2],[1/4,1/4]], turning round the middle of the screen
+    warp = a => {
+      const c = Math.cos(a),
+        sn = Math.sin(a),
+        m = [c, -2 * sn, sn / 2, c]; // in screen space: x' = c·x - 2s·y, y' = s/2·x + c·y
+      return [m[0], m[2], m[1], m[3], W / 2 - m[0] * (W / 2) - m[1] * (H / 2), H / 2 - m[2] * (W / 2) - m[3] * (H / 2)];
+    };
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  isoSky(W, H);
+  const fade = Math.min(1, Math.max(0, (q - 0.3) / 0.4));
+  ctx.globalAlpha = 1 - fade;
+  ctx.setTransform(...warp(full * q));
+  ctx.drawImage(T.from, 0, 0);
+  ctx.globalAlpha = fade;
+  ctx.setTransform(...warp(full * (q - 1)));
+  ctx.drawImage(T.now, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 function isoCanvasToClient(x, y) {
   const r = canvas.getBoundingClientRect();
