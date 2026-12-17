@@ -184,11 +184,15 @@ document.querySelectorAll('.mode').forEach(
         );
       S.playing = true;
       saveGame();
-      // new players get Volta's short first-day guide (the full screen tour stays in Menu › Tutorial) until they
-      // finish or skip it. Advanced games open the Academy first, and the guide follows when it closes.
+      // Volta's short first-day guide (the full screen tour stays in Menu › Tutorial) starts by itself in every new
+      // Basic Mode game, since Basic is the learning mode. Games started from a typed city code are replays (and the
+      // live demo), so they only get it like the other modes do: for new players until they finish or skip it.
+      // Advanced games open the Academy first, and the guide follows when it closes.
       const academy =
         mode === 'advanced' && !sandbox && (!endless || !acDone().length) ? () => openAcademy(0, true) : null;
-      const guide = !store.get('energia-firstday') && !store.get('energia-coach') ? () => startFirstDay() : null;
+      const basicGuide = b.dataset.mode === 'basic' && !seed;
+      const guide =
+        basicGuide || (!store.get('energia-firstday') && !store.get('energia-coach')) ? () => startFirstDay() : null;
       if (academy) {
         acAfter = guide;
         academy();
