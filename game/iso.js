@@ -810,7 +810,7 @@ function isoContentHeight(t) {
     { industrial: 0.55, commercial: 0.85, residential: 0.3, forest: 0.5, mountain: 0.72, hills: 0.12 }[t.type] || 0.06
   );
 }
-function isoCursor(cx, cy, k, h, r, g, b) {
+function isoCursor(c, cx, cy, k, h, r, g, b) {
   const hw = k / 2,
     hh = k / 4,
     d = h * k,
@@ -819,34 +819,36 @@ function isoCursor(cx, cy, k, h, r, g, b) {
     T = [cx, cy - hh],
     B = [cx, cy + hh],
     up = ([x, y]) => [x, y - d],
-    line = (a, c) => (ctx.moveTo(a[0], a[1]), ctx.lineTo(c[0], c[1]));
+    line = (a, z) => (c.moveTo(a[0], a[1]), c.lineTo(z[0], z[1]));
   // a soft glow on the tile's surface
-  ctx.fillStyle = `rgba(${r},${g},${b},.22)`;
-  isoDiamond(cx, cy, k, 1);
-  ctx.fill();
-  ctx.lineWidth = Math.max(1, k * 0.025);
-  ctx.strokeStyle = `rgba(${r},${g},${b},.35)`;
-  ctx.beginPath();
+  c.fillStyle = `rgba(${r},${g},${b},.22)`;
+  c.beginPath();
+  (c.moveTo(...T), c.lineTo(...R), c.lineTo(...B), c.lineTo(...L));
+  c.closePath();
+  c.fill();
+  c.lineWidth = Math.max(1, k * 0.025);
+  c.strokeStyle = `rgba(${r},${g},${b},.35)`;
+  c.beginPath();
   (line(L, T), line(T, R), line(T, up(T))); // edges at the back
-  ctx.stroke();
+  c.stroke();
   // the box's two front faces, lightly tinted
-  ctx.fillStyle = `rgba(${r},${g},${b},.08)`;
-  ctx.beginPath();
-  ctx.moveTo(...L);
-  ctx.lineTo(...B);
-  ctx.lineTo(...R);
-  ctx.lineTo(...up(R));
-  ctx.lineTo(...up(B));
-  ctx.lineTo(...up(L));
-  ctx.closePath();
-  ctx.fill();
-  ctx.lineWidth = Math.max(1.5, k * 0.04);
-  ctx.strokeStyle = `rgba(${r},${g},${b},.95)`;
-  ctx.beginPath();
+  c.fillStyle = `rgba(${r},${g},${b},.08)`;
+  c.beginPath();
+  c.moveTo(...L);
+  c.lineTo(...B);
+  c.lineTo(...R);
+  c.lineTo(...up(R));
+  c.lineTo(...up(B));
+  c.lineTo(...up(L));
+  c.closePath();
+  c.fill();
+  c.lineWidth = Math.max(1.5, k * 0.04);
+  c.strokeStyle = `rgba(${r},${g},${b},.95)`;
+  c.beginPath();
   (line(L, B), line(B, R)); // front edges on the ground
   (line(L, up(L)), line(B, up(B)), line(R, up(R))); // the uprights
   (line(up(L), up(T)), line(up(T), up(R)), line(up(R), up(B)), line(up(B), up(L))); // the lid
-  ctx.stroke();
+  c.stroke();
 }
 
 /* ---------- the frame ---------- */
@@ -1020,7 +1022,7 @@ function frameIso(ms, time, fx, motion) {
       drawPlant3D(ctx, b.key, x, y, k, time, p, soc, fx, on);
       ctx.restore();
     } else drawPlant3D(ctx, b.key, x, y, k, time, p, soc, fx, on);
-    if (S.selected === b) isoCursor(x, y, k, isoContentHeight(tileAt(S.city, b.x, b.y)), 255, 107, 44);
+    if (S.selected === b) isoCursor(ctx, x, y, k, isoContentHeight(tileAt(S.city, b.x, b.y)), 255, 107, 44);
   };
   // tiles just in front of a plant are drawn again after it, so a plant never shows through the houses,
   // factories, trees or hills that stand in front of it (and a plant never sits inside a building: the
@@ -1104,25 +1106,50 @@ function frameIso(ms, time, fx, motion) {
   }
   if (S.hover && !S.running) {
     const [x, y] = P(S.hover.x, S.hover.y);
-    isoCursor(x, y, k, isoContentHeight(S.hover), 255, 255, 255);
-    // whatever stands in front of the tile is drawn again, so the box tucks behind it like a real object
-    const [hu, hv] = isoUV(S.hover.x, S.hover.y),
-      redo = [];
-    for (let du = 0; du <= 3; du++)
-      for (let dv = 0; dv <= 3; dv++) {
-        if (!du && !dv) continue;
-        const t = isoTileAtUV(hu + du, hv + dv);
-        if (!t) continue;
-        const rise = isoLevel(t) - isoLevel(S.hover);
-        if (t.b || rise > 0.2 || (isoContentHeight(t) > 0.1 && du + dv <= 2)) redo.push({ t, d: du + dv });
+    // The box goes on a small layer of its own, and whatever stands in front of the tile is cut out of
+    // that layer, so the box tucks behind houses, trees, hills and plants like a real object. Nothing on
+    // the map itself is drawn again, so no tile can change as the cursor moves over it.
+    const h = isoContentHeight(S.hover),
+      pad = Math.ceil(Math.max(4, k * 0.08)),
+      x0 = Math.floor(x - k / 2) - pad,
+      y0 = Math.floor(y - k / 4 - h * k) - pad,
+      w = Math.ceil(k) + pad * 2,
+      hgt = Math.ceil(k / 2 + h * k) + pad * 2,
+      L = VIEW.cursorLayer || (VIEW.cursorLayer = document.createElement('canvas'));
+    if (L.width < w || L.height < hgt) {
+      L.width = Math.max(L.width, w);
+      L.height = Math.max(L.height, hgt);
+    }
+    const g = L.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, hgt);
+    g.translate(-x0, -y0);
+    isoCursor(g, x, y, k, h, 255, 255, 255);
+    if (S.layer === 'none') {
+      const [hu, hv] = isoUV(S.hover.x, S.hover.y),
+        hide = [];
+      for (let du = 0; du <= 3; du++)
+        for (let dv = 0; dv <= 3; dv++) {
+          if (!du && !dv) continue;
+          const t = isoTileAtUV(hu + du, hv + dv);
+          if (!t) continue;
+          const rise = isoLevel(t) - isoLevel(S.hover);
+          if (t.b || rise > 0.2 || (isoContentHeight(t) > 0.1 && du + dv <= 2)) hide.push(t);
+        }
+      g.globalCompositeOperation = 'destination-out';
+      g.baseAlpha = 1;
+      for (const t of hide) {
+        if (t.b && t.b.online <= S.day) {
+          const [px, py] = P(t.x, t.y);
+          drawPlant3D(g, t.b.key, px, py, k, time, 0.6, 0.5, fx, t.type);
+        }
+        // a plant's tile still has its ground, which can stand higher than the hovered tile
+        isoRedrawTile(g, t, k, cam.ox, cam.oy);
       }
-    redo.sort((a, b) => a.d - b.d);
-    if (S.layer === 'none')
-      for (const { t } of redo) {
-        if (t.b) {
-          if (t.b.online <= S.day) drawOne(t.b);
-        } else isoRedrawTile(ctx, t, k, cam.ox, cam.oy);
-      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    ctx.drawImage(L, 0, 0, w, hgt, x0, y0, w, hgt);
     if (key && canPlace(S.city, key, S.hover).ok) {
       ctx.globalAlpha = ctx.baseAlpha = 0.7;
       drawPlant3D(ctx, key, x, y, k, time, 0.6, 0.5, fx, S.hover.type);
