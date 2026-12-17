@@ -5,6 +5,7 @@
  *   core.js      the game state S, formatting, saved settings, sound and small helpers
  *   map.js       the map canvas: terrain and overlay caches, and frame(), which redraws it every animation frame
  *   effects.js   map animations (weather, dust, sparks, birds), the day banner, confetti and weather icons
+ *   life.js      cars, people and animals on the map, scaled by the Quality slider
  *   build.js     the producer tray, drag and drop, keyboard building, the tooltip, and building or selling
  *   panels.js    the projection and the side panels: header meters, stats, chart, forecast and goals
  *   day.js       running a day, the day report, the end of the game and achievements
@@ -108,15 +109,15 @@ let qualityCap = 2,
   perfN = 0,
   perfSum = 0,
   lastDraw = 0;
-// animation quality, set by the slider beside the map overlays: 0 Still, 1 Low, 2 Medium, 3 High.
+// map quality, set by the Quality slider beside the map overlays: 0 Still, 1 Low, 2 Medium, 3 High.
 // Until the player moves the slider it is "auto": phones and small laptops start on Medium, and the game
 // steps down a level if frames keep running slow. Reduced motion always wins and keeps the map still.
 const FXQ_NAMES = ['Still', 'Low', 'Medium', 'High'];
 const FXQ_HINT = [
   'A calm, still map. Best for slow devices or if motion bothers you.',
-  'Turbines, smoke and power flow only, at lower resolution. Good for older phones.',
-  'Adds weather, water sparkle, solar glints and plant details.',
-  'Everything: boats, night traffic, geysers, sparks and denser rain.'
+  'Turbines, smoke, power flow and a few cars, at lower resolution. Good for older phones.',
+  'Adds weather, water sparkle, solar glints, plant details, people and grazing animals.',
+  'Everything: busy streets, crowds, bigger herds, boats, geysers, sparks and denser rain.'
 ];
 const fxStored = store.get('energia-fx');
 let fxAuto = fxStored === null || fxStored === undefined || fxStored === '',
@@ -173,7 +174,7 @@ function setSound(on) {
   $('soundBtn').setAttribute('aria-pressed', on);
 }
 
-/* ---------- animation quality slider ---------- */
+/* ---------- Quality slider ---------- */
 function setFxQ(level, manual) {
   fxQ = Math.max(0, Math.min(3, level | 0));
   if (manual) {
@@ -193,7 +194,7 @@ function syncFxUI() {
   $('fxVal').textContent = name + (fxAuto && !rm ? ' · auto' : '');
   el.setAttribute('aria-valuetext', name);
   $('fxCtl').title = rm
-    ? 'Your device is set to reduce motion, so the map stays still. Change that setting to turn animations on.'
+    ? 'Your device is set to reduce motion, so the map stays still. Change that setting to bring the map to life.'
     : FXQ_HINT[fxQ] + (fxAuto ? ' Set automatically for this device: move the slider to choose yourself.' : '');
 }
 

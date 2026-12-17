@@ -402,26 +402,6 @@ function drawBoats(time, s) {
     ctx.fillRect(bx - s * 0.06, by - s * 0.12, s * 0.12, s * 0.12);
   }
 }
-// car headlights creeping along the city's streets after dark, unless the district is blacked out
-function drawTraffic(time, s, dark, outFrac) {
-  const ct = S.city.cityTiles,
-    step = Math.max(1, Math.ceil(ct.length / 70)),
-    z = Math.max(1.2, s * 0.06);
-  ctx.globalAlpha = Math.min(1, dark * 1.4);
-  for (let i = 0; i < ct.length; i += step) {
-    const t = ct[i];
-    if (hash(t.x, t.y, 9) < outFrac * 1.3 || hash(t.x, t.y, 62) > 0.55) continue;
-    const across = hash(t.x, t.y, 63) < 0.5,
-      k = (time * (0.25 + hash(t.x, t.y, 64) * 0.3) + hash(t.y, t.x, 65)) % 1,
-      x = t.x * s + (across ? k * s : s * 0.92),
-      y = t.y * s + (across ? s * 0.92 : k * s);
-    ctx.fillStyle = '#fff3c4';
-    ctx.fillRect(x - z / 2, y - z / 2, z, z);
-    ctx.fillStyle = '#ff4a3a';
-    ctx.fillRect(x - z / 2 - (across ? z * 1.6 : 0), y - z / 2 - (across ? 0 : z * 1.6), z * 0.8, z * 0.8);
-  }
-  ctx.globalAlpha = 1;
-}
 function drawPlacement(key, s) {
   const sig = key + '|' + cacheGen + '|' + S.b.map(b => b.id).join(',');
   if (sig !== placeSig || !placeCache) {
@@ -475,6 +455,7 @@ function frame(ms) {
   const wxId = S.city.forecast[S.day] || 'clear';
   if (fx >= 2 && S.layer === 'none') drawWaterGlints(time, s);
   if (fx >= 3 && S.layer === 'none') drawBoats(time, s);
+  drawLife(time, fx, s, (x, y) => [x * s, y * s], wxId);
   const key = S.drag?.key || S.armed;
   if (key) drawPlacement(key, s);
   // night & blackout
@@ -652,7 +633,7 @@ function frame(ms) {
     ctx.restore();
     drawDust(g.x, g.y, k, s);
   }
-  if (fx >= 3 && dark > 0.3) drawTraffic(time, s, dark, outFrac);
+  drawLifeLights();
   if (fx >= 2) drawWeather(wxId, time, s, dark, fx);
   // recommended sites
   if (S.highlights.length && ms < S.highlightUntil) {
