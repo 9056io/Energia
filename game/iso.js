@@ -851,6 +851,22 @@ function isoCursor(c, cx, cy, k, h, r, g, b) {
   c.stroke();
 }
 
+/* Is a map point (tile units, corner origin) hidden from view by something tall in front of it? The terrain
+   is one cached picture, so cars, people and animals are drawn over it; this keeps them from showing through
+   office towers, mountains and big plants that stand between them and the camera. */
+function isoLifeHidden(x, y) {
+  const tx = Math.floor(x),
+    ty = Math.floor(y),
+    t = tileAt(S.city, tx, ty);
+  if (!t) return true;
+  const [u, v] = isoUV(tx, ty),
+    [pu, pv] = isoUV(x - 0.5, y - 0.5),
+    tall = n => n && (n.type === 'commercial' || n.type === 'mountain' || (n.b && (PLANT_H[n.b.key] || 0) > 0.6));
+  // the back half of a tile of towers is behind its own towers
+  if (t.type === 'commercial' && pu - u + (pv - v) < 0.1) return true;
+  return tall(isoTileAtUV(u + 1, v)) || tall(isoTileAtUV(u, v + 1)) || tall(isoTileAtUV(u + 1, v + 1));
+}
+
 /* ---------- the frame ---------- */
 function isoDiamond(cx, cy, k, f = 1) {
   ctx.beginPath();
@@ -889,6 +905,8 @@ function isoScene(ms, time, fx, motion) {
   ctx.drawImage(VIEW.cache, cam.B.x0 * k + cam.ox, cam.B.y0 * k + cam.oy, VIEW.cache.width * f, VIEW.cache.height * f);
   const P = (x, y, up = 0) => isoPt(x, y, cam, up);
   const s = k * 0.85; // size used for lines, dots and sprites
+  // cars, people and animals, under the night shade and behind the plants
+  drawLife(time, fx, k, (x, y) => P(x - 0.5, y - 0.5), S.city.forecast[S.day] || 'clear', isoLifeHidden);
   // where the held producer can go
   const key = S.drag?.key || S.armed;
   if (key) {
@@ -1091,6 +1109,7 @@ function isoScene(ms, time, fx, motion) {
     ctx.baseAlpha = 1;
     ctx.globalAlpha = 1;
   }
+  drawLifeLights();
   if (fx >= 2) drawWeather(S.city.forecast[S.day] || 'clear', time, s, dark, fx);
   // recommended sites
   if (S.highlights.length && ms < S.highlightUntil) {

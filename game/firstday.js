@@ -54,8 +54,8 @@ function fdBody() {
       return {
         t: 'Too busy, or too slow?',
         b: RM.matches
-          ? `<p>This <b>Animations</b> slider sets how much moves on the map. Your device asks for <b>reduced motion</b>, so I’ve kept the map still for you.</p>`
-          : `<p>This <b>Animations</b> slider sets how much moves on the map. It’s on <b>${FXQ_NAMES[fxQ]}</b> now.</p><p>Slide left for a calmer map and a smoother game on older phones, or right for boats, sparks, glinting panels and night traffic. Cyan dots on the lines are power going to <b>homes</b>; magenta blocks are power going to <b>industry</b>.</p>`,
+          ? `<p>This <b>Quality</b> slider sets how much moves and lives on the map. Your device asks for <b>reduced motion</b>, so I’ve kept the map still for you.</p>`
+          : `<p>This <b>Quality</b> slider sets how much moves and lives on the map. It’s on <b>${FXQ_NAMES[fxQ]}</b> now.</p><p>Slide left for a calmer map and a smoother game on older phones, or right for cars, people, grazing animals, boats, sparks and glinting panels. Cyan dots on the lines are power going to <b>homes</b>; magenta blocks are power going to <b>industry</b>.</p>`,
         next: 'Next'
       };
     case 'view':
