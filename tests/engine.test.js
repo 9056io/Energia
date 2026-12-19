@@ -617,3 +617,77 @@ test('Ultra Mode: a harsher public', () => {
   assert.ok(E.approvalChange(good, true, true) < E.approvalChange(good, true));
   assert.ok(E.approvalChange(bad, true, true) < E.approvalChange(bad, true));
 });
+
+test('Ultra Mode: hard in many ways, not just more breakdowns', () => {
+  let surprises = 0,
+    checked = 0,
+    uTrips = 0,
+    mTrips = 0;
+  for (const seed of SEEDS) {
+    const m = E.generateCity(seed, 'basic', false, true),
+      u = E.generateCity(seed, 'basic', false, false, 'normal', true);
+    E.extendCity(u, 60);
+    // breakdowns happen at Meltdown rates, at most two a day
+    const ub = buildGrid(u, ['gas', 'coal', 'solar', 'wind', 'nuclear', 'biomass']),
+      mb = buildGrid(m, ['gas', 'coal', 'solar', 'wind', 'nuclear', 'biomass']);
+    for (let d = 2; d <= 40; d++) {
+      const t = E.rollTrips(u, ub, d).filter(id => !u.events.some(e => e.id === 'superstorm' && e.day === d));
+      assert.ok(t.length <= 2);
+      uTrips += t.length;
+      mTrips += E.rollTrips(m, mb, d).length;
+    }
+    // the forecast is sometimes wrong, always for the worse, never on an event's weather day, never in Meltdown
+    for (let d = 2; d <= 60; d++) {
+      assert.equal(E.weatherSurprise(m, d), null);
+      const w = E.weatherSurprise(u, d);
+      checked++;
+      if (w) {
+        surprises++;
+        assert.notEqual(w, u.forecast[d]);
+        assert.ok(!u.events.some(e => e.weather && e.day <= d && d < e.day + (e.span || 1)));
+      }
+    }
+    // build prices and fuel climb with the threat level in Ultra only
+    assert.equal(E.buildCost(m, 'gas', 30), TECH.gas.cost);
+    assert.equal(E.buildCost(u, 'gas', 1), Math.round((TECH.gas.cost * 1.08) / 5) * 5);
+    assert.ok(E.buildCost(u, 'gas', 30) > E.buildCost(u, 'gas', 5));
+    assert.equal(E.fuelSqueeze(m, 30), 1);
+    assert.ok(E.fuelSqueeze(u, 30) > E.fuelSqueeze(u, 1));
+    // Ultra brings its own events
+    assert.ok(u.events.some(e => E.ULTRA_EVENTS.some(x => x.id === e.id)));
+    assert.ok(!m.events.some(e => E.ULTRA_EVENTS.some(x => x.id === e.id)));
+  }
+  assert.ok(uTrips < mTrips * 2, 'no more breakdown maxxing');
+  assert.ok(
+    surprises > checked * 0.1 && surprises < checked * 0.4,
+    `about a third of days surprise (${surprises}/${checked})`
+  );
+});
+
+test('Ultra events: ash, wind drought, sagging lines and clean-air orders', () => {
+  const day = 3;
+  const base = E.generateCity(44444, 'basic', false, false, 'normal', true);
+  const withEvent = id => ({ ...base, events: [{ ...E.ULTRA_EVENTS.find(e => e.id === id), day }] });
+  const plain = { ...base, events: [] };
+  const run = (city, keys) => E.simulateDay(city, buildGrid(city, keys), day, 'clear');
+  // ash cuts solar
+  assert.ok(run(withEvent('ash'), ['solar']).bySource.solar < run(plain, ['solar']).bySource.solar * 0.4);
+  // sagging lines lose more power
+  assert.ok(run(withEvent('lines'), ['gas', 'gas']).bySource.gas <= run(plain, ['gas', 'gas']).bySource.gas);
+  // clean-air order shuts coal and biomass
+  const ca = run(withEvent('cleanair'), ['coal', 'biomass', 'gas']);
+  assert.equal(ca.bySource.coal + ca.bySource.biomass, 0);
+  assert.ok(ca.bySource.gas > 0);
+  // a wind drought fixes three calm days on the forecast
+  let found = 0;
+  for (let seed = 1; seed < 60; seed++) {
+    const c = E.generateCity(seed, 'basic', false, false, 'normal', true);
+    E.extendCity(c, 60);
+    for (const e of c.events.filter(e => e.id === 'winddrought')) {
+      if (c.events.some(x => x !== e && x.weather && x.day > e.day && x.day < e.day + 3)) continue;
+      assert.equal(c.forecast.slice(e.day, e.day + 3).join(), 'calm,calm,calm');
+      found++;
+    }
+  }
+  assert.ok(found > 0);
+});

@@ -22,7 +22,7 @@ function suitability() {
   const clean = techList().filter(k => !['gas', 'coal', 'battery', 'nuclear'].includes(k));
   const rows = clean.map(k => {
     const s = bestSites(k, 1)[0];
-    return { k, q: s ? s.q : 0, v: s ? estAvg(k, s.q, s.loss) / TECH[k].cost : 0 };
+    return { k, q: s ? s.q : 0, v: s ? estAvg(k, s.q, s.loss) / price(k) : 0 };
   });
   const top = Math.max(...rows.map(r => r.v), 1e-6);
   rows.forEach(r => (r.score = r.v / top));
@@ -57,7 +57,7 @@ function mixAdvice(rows, peakH) {
 function nextMove() {
   const p = S.proj,
     c = S.city;
-  const cheapest = Math.min(...techList().map(k => TECH[k].cost));
+  const cheapest = Math.min(...techList().map(k => price(k)));
   if (!canPay(cheapest))
     return `<p>You have ${money(S.funds)}, which isn’t enough for any producer (the cheapest is ${money(cheapest)}). Run the day to earn more. Every MWh you deliver earns money.</p>`;
   if (!S.b.length) {
@@ -78,12 +78,12 @@ function nextMove() {
           ? 'battery'
           : wind && wind.q > 0.55
             ? 'wind'
-            : bestSites('hydro', 1).length && canPay(TECH.hydro.cost)
+            : bestSites('hydro', 1).length && canPay(price('hydro'))
               ? 'hydro'
               : 'gas';
     } else k = sun && sun.q > 0.5 ? 'solar' : 'wind';
-    if (!canPay(TECH[k].cost)) {
-      const cheaper = ['solar', 'wind', 'battery', 'gas'].filter(x => techList().includes(x) && canPay(TECH[x].cost));
+    if (!canPay(price(k))) {
+      const cheaper = ['solar', 'wind', 'battery', 'gas'].filter(x => techList().includes(x) && canPay(price(x)));
       if (cheaper.length) k = cheaper[0];
     }
     showSites(k);
@@ -98,7 +98,7 @@ function nextMove() {
   }
   if (S.hard && S.projN1 && S.projN1.reliability < 0.97) {
     const firm = ['gas', 'battery', 'hydro', 'geothermal', 'biomass'].filter(
-      k => techList().includes(k) && canPay(TECH[k].cost) && bestSites(k, 1).length
+      k => techList().includes(k) && canPay(price(k)) && bestSites(k, 1).length
     );
     const k = firm.includes('battery') && p.curtailed > 150 ? 'battery' : firm[0];
     if (k) showSites(k);
@@ -132,12 +132,12 @@ function starterGrid() {
   let spend = 0;
   S.quiet = true;
   const add = k => {
-    if (!techList().includes(k) || spend + TECH[k].cost > budget) return false;
+    if (!techList().includes(k) || spend + price(k) > budget) return false;
     const site = bestSites(k, 1)[0];
     if (!site) return false;
     if (place(k, site.t)) {
       plan.push(k);
-      spend += TECH[k].cost;
+      spend += price(k);
       return true;
     }
     return false;
