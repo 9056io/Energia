@@ -69,7 +69,8 @@ const LAND = ['plains', 'forest', 'hills', 'desert', 'beach'];
 const WATERS = ['deep', 'shallow', 'river', 'lake'];
 const CITY = ['residential', 'commercial', 'industrial'];
 
-function generateCity(seed, mode, endless = false, hard = false, size = 'normal') {
+function generateCity(seed, mode, endless = false, hard = false, size = 'normal', ultra = false) {
+  if (ultra) hard = true; // Ultra is Meltdown with the dials turned up again
   if (hard) ((endless = true), (mode = 'advanced')); // Meltdown is Endless with every dial turned up
   if (!MAP_SIZES[size]) size = 'normal';
   setMapSize(size);
@@ -264,15 +265,15 @@ function generateCity(seed, mode, endless = false, hard = false, size = 'normal'
   const peak = Math.round(k * ((pop0 / 1000) * 0.62 + ind * 120 + (C.cool + C.heat) * 200));
   const popPerTile = pop / Math.max(1, cityTiles.length);
   const name = NAME_A[Math.floor(r() * NAME_A.length)] + ' ' + NAME_B[Math.floor(r() * NAME_B.length)];
-  const startFunds = Math.round((peak * (hard ? 2.4 : mode === 'advanced' ? 3.0 : 2.8)) / 10) * 10;
+  const startFunds = Math.round((peak * (ultra ? 2.1 : hard ? 2.4 : mode === 'advanced' ? 3.0 : 2.8)) / 10) * 10;
   const days = endless ? 9999 : 10;
   const forecast = [];
   for (let d = 0; d < (endless ? 13 : days + 1); d++) forecast.push(pickWeather(r, climate));
   // city events: rising challenge announced a day ahead
   const pool = shuffle(hard ? [...CITY_EVENTS, ...HARD_EVENTS] : [...CITY_EVENTS], r),
     events = [];
-  const d1 = (hard ? 2 : 3) + Math.floor(r() * 2),
-    d2 = (hard ? 4 : 6) + Math.floor(r() * 2);
+  const d1 = ultra ? 2 : (hard ? 2 : 3) + Math.floor(r() * 2),
+    d2 = (ultra ? 3 : hard ? 4 : 6) + Math.floor(r() * 2);
   for (const day of [d1, d2]) {
     const ev = pool.find(e => !events.some(x => x.id === e.id) && eventFits(e, climate));
     events.push({ ...ev, day });
@@ -300,8 +301,9 @@ function generateCity(seed, mode, endless = false, hard = false, size = 'normal'
     events,
     endless,
     hard,
+    ultra,
     mode,
-    cleanTarget: hard ? 75 : mode === 'advanced' ? 70 : 50,
+    cleanTarget: ultra ? 80 : hard ? 75 : mode === 'advanced' ? 70 : 50,
     carbonTax: mode === 'advanced' ? 0.012 : 0
   };
 }
@@ -316,10 +318,10 @@ function extendCity(city, upto) {
   let last = Math.max(...city.events.map(e => e.day));
   while (last + 5 <= upto) {
     const r = rng(city.seed * 313 + last * 131),
-      gap = city.hard ? 2 : last > 15 ? 2 : 3,
+      gap = city.ultra ? 1 : city.hard ? 2 : last > 15 ? 2 : 3,
       day = last + gap + Math.floor(r() * 2);
     // Meltdown leans harder on the nasty events as the threat level climbs
-    const hardPool = city.hard && r() < 0.35 + 0.08 * threatTier(city, day);
+    const hardPool = city.hard && r() < (city.ultra ? 0.5 : 0.35) + 0.08 * threatTier(city, day);
     const pool = (hardPool ? HARD_EVENTS : CITY_EVENTS).filter(e => eventFits(e, city.climate));
     const ev = pool[Math.floor(r() * pool.length)];
     city.events.push({ ...ev, day });
@@ -512,8 +514,10 @@ function eventFits(e, climate) {
 }
 /* ---------- Meltdown Mode ---------- */
 // Threat rises one level every five days and drives demand, carbon price, breakdowns and scoring.
+// Ultra starts at level II and climbs every four days.
 function threatTier(city, day) {
-  return city.hard ? Math.min(9, 1 + Math.floor((day - 1) / 5)) : 0;
+  if (!city.hard) return 0;
+  return city.ultra ? Math.min(9, 2 + Math.floor((day - 1) / 4)) : Math.min(9, 1 + Math.floor((day - 1) / 5));
 }
 // Unplanned outages. Plants that have run at least a day can trip; old plants trip more often.
 // Rolled from the city code, so a replay of the same city and grid trips the same plants.
@@ -525,10 +529,10 @@ function rollTrips(city, buildings, day) {
   const running = buildings.filter(b => b.key !== 'battery' && b.online < day);
   for (const b of running) {
     const age = day - (b.builtDay || 1),
-      p = Math.min(0.1, (0.01 + 0.007 * tier) * (age > 10 ? 1.6 : 1));
+      p = Math.min(city.ultra ? 0.15 : 0.1, (0.01 + 0.007 * tier) * (age > 10 ? 1.6 : 1) * (city.ultra ? 1.5 : 1));
     if (rng(city.seed * 977 + day * 613 + b.id * 37)() < p) trips.push(b.id);
   }
-  trips.splice(2); // at most two random trips a day
+  trips.splice(city.ultra ? 3 : 2); // at most two random trips a day (three in Ultra)
   if ((city.events || []).some(e => e.id === 'superstorm' && e.day === day) && running.length) {
     const big = running.reduce((a, b) => (TECH[b.key].cap > TECH[a.key].cap ? b : a));
     if (!trips.includes(big.id)) trips.push(big.id);
@@ -627,10 +631,12 @@ const DEMAND_SHAPE = [
 function demandCurve(city, day, weatherId) {
   const C = CLIMATES[city.climate],
     W = WEATHER.find(w => w.id === weatherId);
-  // Endless: growth speeds up after day 10. Meltdown: faster from the start and faster again after day 6.
-  const growth = city.hard
-    ? 1 + 0.035 * (day - 1) + 0.015 * Math.max(0, day - 6)
-    : 1 + 0.03 * (day - 1) + (city.endless && day > 10 ? 0.02 * (day - 10) : 0);
+  // Endless: growth speeds up after day 10. Meltdown: faster from the start and faster again after day 6. Ultra: faster still.
+  const growth = city.ultra
+    ? 1 + 0.045 * (day - 1) + 0.02 * Math.max(0, day - 5)
+    : city.hard
+      ? 1 + 0.035 * (day - 1) + 0.015 * Math.max(0, day - 6)
+      : 1 + 0.03 * (day - 1) + (city.endless && day > 10 ? 0.02 * (day - 10) : 0);
   const ev = (city.events || []).filter(e => e.day <= day);
   return DEMAND_SHAPE.map((v, h) => {
     let m = v * (1 - city.ind * 0.3) + city.ind * 0.3 * 0.9;
@@ -913,7 +919,7 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
   res.tier = threatTier(city, day);
   res.trips = trips.slice();
   res.carbon = res.co2 * city.carbonTax * (city.hard ? 1 + 0.35 * (res.tier - 1) : 1); // Meltdown: carbon price climbs with threat
-  res.penalty = res.unmet * 0.03;
+  res.penalty = res.unmet * (city.ultra ? 0.05 : 0.03); // Ultra: blackout fines are steeper
   res.net = res.revenue - res.fuel - res.upkeep - res.carbon - res.penalty;
   res.peakDemand = Math.max(...dem);
   let worst = 0;
@@ -954,10 +960,10 @@ function floodTiles(city, t) {
   }
   return out.slice(0, 4);
 }
-function approvalChange(res, hard = false) {
+function approvalChange(res, hard = false, ultra = false) {
   let d = 0;
-  if (res.reliability >= 0.995) d += hard ? 2 : 3;
-  else d -= Math.min(hard ? 25 : 20, (1 - res.reliability) * 100 * (hard ? 0.7 : 0.5)); // Meltdown: the public is less forgiving
+  if (res.reliability >= 0.995) d += ultra ? 1 : hard ? 2 : 3;
+  else d -= Math.min(ultra ? 30 : hard ? 25 : 20, (1 - res.reliability) * 100 * (ultra ? 0.9 : hard ? 0.7 : 0.5)); // Meltdown and Ultra: the public is less forgiving
   d -= (100 - res.air) * 0.06; // smog
   d -= (res.co2 / Math.max(1, res.served)) * 6; // climate concern
   d += res.cleanShare * 2;

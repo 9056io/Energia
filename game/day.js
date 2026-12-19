@@ -53,7 +53,7 @@ function finishDay(res) {
     const m = res.unitMWh[b.id] || 0;
     return sum + (b.loss < 1 ? (m * b.loss) / (1 - b.loss) : 0);
   }, 0);
-  const dA = approvalChange(res, S.hard);
+  const dA = approvalChange(res, S.hard, S.ultra);
   const hab = habitat();
   if (hab < 50) res.backlash = (50 - hab) * 0.12; // too much land lost to power plants
   const dTot = dA - (res.backlash || 0);
@@ -89,7 +89,7 @@ function finishDay(res) {
       setTimeout(
         () =>
           say(
-            `<p><b>Threat level ${ROMAN[threatTier(S.city, S.day)]}.</b> From today demand grows faster, the carbon charge is ${Math.round(35 * (threatTier(S.city, S.day) - 1))}% and upkeep ${Math.round(12 * (threatTier(S.city, S.day) - 1))}% higher than at the start, breakdowns are more likely and city events get nastier. Each day is now worth more points.</p>`
+            `<p><b>Threat level ${ROMAN[threatTier(S.city, S.day)]}.</b> From today demand grows faster, the carbon charge is ${Math.round(35 * (threatTier(S.city, S.day) - 1))}% and upkeep ${Math.round(12 * (threatTier(S.city, S.day) - 1))}% higher than at threat level I, breakdowns are more likely and city events get nastier. Each day is now worth more points.</p>`
           ),
         400
       );
@@ -233,17 +233,20 @@ function endGame() {
   const survived = S.results.length,
     eBest = +(store.get('energia-endless-best') || 0);
   if (!S.sandbox && S.endless && !S.hard && survived > eBest) store.set('energia-endless-best', survived);
-  const mBest = +(store.get('energia-meltdown-best') || 0);
-  if (S.hard && S.score > mBest) store.set('energia-meltdown-best', S.score);
+  // Meltdown and Ultra keep separate high scores
+  const hsKey = S.ultra ? 'energia-ultra-best' : 'energia-meltdown-best',
+    hsName = S.ultra ? 'Ultra' : 'Meltdown',
+    mBest = +(store.get(hsKey) || 0);
+  if (S.hard && S.score > mBest) store.set(hsKey, S.score);
   // the big grade or score, with its caption; the stats line below finishes the block
   const big = (v, cap) =>
     `<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><div class="big">${v}</div><div><b style="font:600 22px var(--hd)">${cap}</b>`;
   const days = `${survived} day${survived === 1 ? '' : 's'}`;
   const head = S.sandbox
-    ? `<h2>Sandbox session ended after ${days}</h2><p>Free play on ${esc(S.city.name)}. Sandbox games don’t count towards best scores or achievements. Ready for a real challenge? Try the modes in order, from Basic to Meltdown.</p>
+    ? `<h2>Sandbox session ended after ${days}</h2><p>Free play on ${esc(S.city.name)}. Sandbox games don’t count towards best scores or achievements. Ready for a real challenge? Try the modes in order, from Basic to Ultra.</p>
      ${big(g.g, 'what this grid would have scored')}`
     : S.hard
-      ? `<h2>${fail ? 'Meltdown' : 'Run retired'} after ${days}</h2><p>${fail ? esc(fail) + ' ' : ''}Meltdown Mode on ${esc(S.city.name)}, reaching threat level ${ROMAN[threatTier(S.city, Math.max(1, S.day))]}. ${S.score > mBest ? '<b>That’s a new high score.</b>' : `Your high score is ${fmt(mBest)}.`}</p>
+      ? `<h2>${fail ? (S.ultra ? 'Overloaded' : 'Meltdown') : 'Run retired'} after ${days}</h2><p>${fail ? esc(fail) + ' ' : ''}${hsName} Mode on ${esc(S.city.name)}, reaching threat level ${ROMAN[threatTier(S.city, Math.max(1, S.day))]}. ${S.score > mBest ? '<b>That’s a new high score.</b>' : `Your high score is ${fmt(mBest)}.`}</p>
      ${big(fmt(S.score), `points · ${survived} days · run grade ${g.g}`)}`
       : S.endless
         ? `<h2>${fail ? 'The grid fell' : 'Run retired'} after ${days}</h2><p>${fail ? esc(fail) + ' ' : ''}Endless Mode on ${esc(S.city.name)}. ${survived > eBest ? '<b>That’s a new personal best.</b>' : `Your best is ${eBest} days.`}</p>
@@ -252,7 +255,7 @@ function endGame() {
   <p>${fail || `${esc(S.city.name)} came through its first ten days on your grid.`}</p>
   ${big(fail ? 'E' : g.g, `${fail ? 0 : g.score} / 100`)}`;
   modal(`${head}<p style="margin:2px 0">Reliability ${pct1(t.reliability)} · Clean ${pct(t.clean)} · Environment ${Math.round(t.env)} · Approval ${Math.round(S.approval)}%</p>${best && !S.endless ? `<p style="margin:0">Best score on this device: ${best}</p>` : ''}</div></div>
-  ${!S.hard && !S.sandbox && !fail ? `<p class="nextmode"><b>Recommended next:</b> ${{ basic: 'Advanced Mode, with all ten producers and the Energy Academy', advanced: 'Endless Mode, with no day limit', endless: 'Meltdown Mode, the hardest test in ENERGIA' }[modeKey()]}. Pick it from <b>New city</b>.</p>` : ''}
+  ${!S.ultra && !S.sandbox && !fail ? `<p class="nextmode"><b>Recommended next:</b> ${{ basic: 'Advanced Mode, with all ten producers and the Energy Academy', advanced: 'Endless Mode, with no day limit', endless: 'Meltdown Mode, the big test in ENERGIA', meltdown: 'Ultra Mode, Meltdown with every dial turned up again' }[modeKey()]}. Pick it from <b>New city</b>.</p>` : ''}
   ${newAch.length ? `<h3>New achievements</h3><div class="achrow">${newAch.map(a => achBadge(a, true)).join('')}</div>` : ''}
   <h3>Your SDG 7 scorecard</h3>${sdgCard(t)}
   <h3>What this game showed</h3><ul class="lessons">${lessons(t)
@@ -265,7 +268,7 @@ function endGame() {
   <div class="btns"><button class="btn" id="mStay">Look at my grid</button><button class="btn" id="mCopy">Copy my result</button><button class="btn" id="mSame">Replay this city</button><button class="btn primary" id="mNew">New city</button></div>`);
   $('mCopy').onclick = async () => {
     const txt = S.hard
-      ? `ENERGIA Meltdown · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}): ${fmt(S.score)} points over ${survived} days, threat level ${ROMAN[threatTier(S.city, Math.max(1, S.day))]}. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
+      ? `ENERGIA ${hsName} · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}): ${fmt(S.score)} points over ${survived} days, threat level ${ROMAN[threatTier(S.city, Math.max(1, S.day))]}. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
       : S.endless
         ? `ENERGIA Endless · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}): survived ${survived} days. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}. Powering SDG 7: affordable and clean energy.`
         : `ENERGIA · ${S.city.name} (city code ${S.city.seed}${sizeNote(S.size)}, ${S.mode} mode): grade ${fail ? 'E' : g.g}, ${fail ? 0 : g.score}/100. Reliability ${pct1(t.reliability)}, clean ${pct(t.clean)}, environment ${Math.round(t.env)}. Powering SDG 7: affordable and clean energy.`;
@@ -279,7 +282,7 @@ function endGame() {
   $('mStay').onclick = closeModal;
   $('mSame').onclick = () => {
     closeModal();
-    newGame(S.mode, S.city.seed, S.endless, S.hard, S.cheat, S.sandbox, S.size);
+    newGame(S.mode, S.city.seed, S.endless, S.hard, S.cheat, S.sandbox, S.size, S.ultra);
     S.playing = true;
   };
   $('mNew').onclick = () => {
@@ -311,7 +314,8 @@ const ACH = [
   ['advA', 'Grid master', 'Earn an A in Advanced Mode'],
   ['scholar', 'Scholar', 'Pass every Energy Academy quick check'],
   ['marathon', 'Marathon', 'Survive 20 days in Endless Mode'],
-  ['meltdown', 'Hold the line', 'Reach threat level IV in Meltdown Mode']
+  ['meltdown', 'Hold the line', 'Reach threat level IV in Meltdown Mode'],
+  ['ultra', 'Unbreakable', 'Reach threat level V in Ultra Mode']
 ];
 const achGot = () => store.json('energia-ach', []);
 const STAR_SVG =
@@ -342,7 +346,8 @@ function checkAchievements(r, final, t, g) {
     if (r.cleanShare >= 0.999 && r.reliability >= 0.999 && unlock('green')) got.push('green');
   }
   if (r && S.endless && !S.hard && S.results.length >= 20 && unlock('marathon')) got.push('marathon');
-  if (r && S.hard && threatTier(S.city, S.day + 1) >= 4 && unlock('meltdown')) got.push('meltdown');
+  if (r && S.hard && !S.ultra && threatTier(S.city, S.day + 1) >= 4 && unlock('meltdown')) got.push('meltdown');
+  if (r && S.ultra && threatTier(S.city, S.day + 1) >= 5 && unlock('ultra')) got.push('ultra');
   if (final) {
     const done = !S.endless && S.results.length >= S.city.days;
     if (done && S.results.every(x => x.reliability >= 0.999) && unlock('noblack')) got.push('noblack');

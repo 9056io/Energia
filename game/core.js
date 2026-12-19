@@ -237,8 +237,8 @@ const capLabel = d => (d.kind === 'storage' ? d.store + ' MWh' : d.cap + ' MW');
 const weather = id => WEATHER.find(w => w.id === id);
 const eventOn = day => S.city.events.find(e => e.day === day);
 // you lose below these (except in Sandbox)
-const minApproval = () => (S.hard ? 20 : 15);
-const minFunds = () => (S.hard ? -100 : -150);
+const minApproval = () => (S.ultra ? 25 : S.hard ? 20 : 15);
+const minFunds = () => (S.ultra ? -50 : S.hard ? -100 : -150);
 // replay a CSS animation by taking its class off and putting it back after a reflow
 function restartAnim(el, cls, all = [cls]) {
   el.classList.remove(...all);

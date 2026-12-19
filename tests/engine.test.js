@@ -585,3 +585,35 @@ test('sandbox: painting the map re-rates tiles and resizes the city', () => {
     assert.ok(Math.abs(km.w - 6.44) < 0.1 && Math.abs(km.h - 3.98) < 0.1);
   });
 }
+
+test('Ultra Mode is Meltdown with every dial turned up', () => {
+  for (const seed of SEEDS) {
+    const m = E.generateCity(seed, 'basic', false, true),
+      u = E.generateCity(seed, 'basic', false, false, 'normal', true);
+    assert.ok(u.hard && u.ultra && u.endless && u.mode === 'advanced', 'ultra implies Meltdown rules');
+    assert.equal(m.ultra, false);
+    assert.equal(u.name, m.name, 'same city code, same city');
+    assert.ok(u.startFunds < m.startFunds, 'less money');
+    assert.ok(u.cleanTarget > m.cleanTarget, 'higher clean target');
+    assert.ok(Math.min(...u.events.map(e => e.day)) <= Math.min(...m.events.map(e => e.day)), 'first event no later');
+    // threat starts at II and climbs every four days
+    assert.equal(E.threatTier(u, 1), 2);
+    assert.equal(E.threatTier(u, 5), 3);
+    assert.equal(E.threatTier(u, 200), 9);
+    for (const d of [1, 5, 12, 30]) assert.ok(E.threatTier(u, d) >= E.threatTier(m, d));
+    // demand grows faster
+    const sum = a => a.reduce((s, v) => s + v, 0);
+    assert.ok(sum(E.demandCurve(u, 10, 'clear')) > sum(E.demandCurve(m, 10, 'clear')));
+    // events keep coming roughly every one or two days
+    E.extendCity(u, 40);
+    E.extendCity(m, 40);
+    assert.ok(u.events.filter(e => e.day <= 40).length > m.events.filter(e => e.day <= 40).length, 'more events');
+  }
+});
+
+test('Ultra Mode: a harsher public', () => {
+  const good = { reliability: 1, air: 100, co2: 0, served: 100, cleanShare: 1 },
+    bad = { reliability: 0.9, air: 100, co2: 0, served: 100, cleanShare: 1 };
+  assert.ok(E.approvalChange(good, true, true) < E.approvalChange(good, true));
+  assert.ok(E.approvalChange(bad, true, true) < E.approvalChange(bad, true));
+});
