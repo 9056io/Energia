@@ -91,9 +91,9 @@ const TOUR = [
   {
     ch: 'Reading the map',
     el: () => $('fxCtl'),
-    t: 'Animation quality',
-    b: () => `<p>The <b>Animations</b> slider sets how much moves on the map.</p>
-    <ul><li><b>Still</b>: a calm map with nothing moving.</li><li><b>Low</b>: spinning turbines, smoke and power flow only, drawn at lower resolution. Best for older phones.</li><li><b>Medium</b>: adds weather, sparkling water, glinting solar panels, warning lights and plant details.</li><li><b>High</b>: everything, including boats, night traffic, geysers and crackling substations.</li></ul>
+    t: 'Map quality',
+    b: () => `<p>The <b>Quality</b> slider sets how much moves and lives on the map.</p>
+    <ul><li><b>Still</b>: a calm map with nothing moving.</li><li><b>Low</b>: spinning turbines, smoke, power flow and a few cars, drawn at lower resolution. Best for older phones.</li><li><b>Medium</b>: adds weather, sparkling water, glinting solar panels, plant details, more cars, people on the pavements and animals grazing in the fields.</li><li><b>High</b>: everything, including busy streets and crowds, bigger herds, boats, geysers and crackling substations.</li></ul>
     <p>Until you move it, the game picks a level for your device and lowers it if things get slow.${RM.matches ? ' Your device asks for <b>reduced motion</b>, so the map stays still.' : ''}</p>`
   },
   {
@@ -102,7 +102,7 @@ const TOUR = [
     t: '2D and 3D views',
     b: () => `<p>The <b>2D | 3D</b> switch changes how you see the map. <b>2D</b> is the flat map from above. <b>3D</b> is a block model of the city and its land, seen at an angle: hills and mountains stand tall, the coast sits above the sea, and houses, towers and trees are little blocks.</p>
     <ul><li><b>Move around</b>: drag the map with the mouse, or with one finger on a touch screen.</li><li><b>Zoom</b>: scroll the mouse wheel, pinch with two fingers, or use the <b>+</b> and <b>−</b> buttons in the bottom-right corner of the map.</li><li><b>Turn</b>: the <b>⟲</b> and <b>⟳</b> buttons turn the map a quarter at a time, so you can see behind tall hills.</li><li><b>Reset</b>: <b>⌂</b> shows the whole map again.</li></ul>
-    <p>Everything works the same in both views: building, overlays, tooltips, power flow and the day’s run. The Animations slider applies to both, and the game remembers which view you chose. The map editor in Sandbox Mode uses 2D.</p>`
+    <p>Everything works the same in both views: building, overlays, tooltips, power flow and the day’s run. The Quality slider applies to both, and the game remembers which view you chose. The map editor in Sandbox Mode uses 2D.</p>`
   },
   {
     ch: 'Reading the map',
