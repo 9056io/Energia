@@ -12,7 +12,7 @@ const TOUR = [
     b: () => `<p>You are the energy planner for <b>${esc(S.city.name)}</b>. Your job is to build a power grid that keeps every light on, at a price people can afford, while doing as little harm to the air, the climate and nature as possible.</p>
     <p>Every game follows the same loop:</p>
     <ol><li><b>Plan.</b> Study the map and build power producers.</li><li><b>Check.</b> Watch the projection chart to see if tomorrow is covered.</li><li><b>Run.</b> Simulate 24 hours and watch your grid cope.</li><li><b>Review.</b> Read the day report, earn money and expand.</li></ol>
-    <p><b>Recommended order:</b> Basic → Advanced → Endless → Meltdown, with <b>Sandbox</b> as free play any time. You are playing <b>${esc(modeName())}</b>${S.sandbox ? ': unlimited money, no losing and no day limit, so experiment freely' : ''}${S.sandbox ? '' : S.hard ? ', the hardest mode. If it feels too much, try the earlier modes first' : S.mode === 'basic' ? ', the right place to start' : `. If you haven’t yet, ${S.endless ? 'try Basic and Advanced first' : 'try Basic first'}`}.</p>
+    <p><b>Recommended order:</b> Basic → Advanced → Endless → Meltdown → Ultra, with <b>Sandbox</b> as free play any time. You are playing <b>${esc(modeName())}</b>${S.sandbox ? ': unlimited money, no losing and no day limit, so experiment freely' : ''}${S.sandbox ? '' : S.ultra ? ', the hardest mode. If it feels too much, try Meltdown first' : S.hard ? ', the second-hardest mode. If it feels too much, try the earlier modes first' : S.mode === 'basic' ? ', the right place to start' : `. If you haven’t yet, ${S.endless ? 'try Basic and Advanced first' : 'try Basic first'}`}.</p>
     <p>This tutorial walks through every part of the screen in about ${TOUR_STEPS().length} short steps. Use <b>Next</b> and <b>Back</b>, or the arrow keys. Press <b>Skip tutorial</b> or Esc to leave at any time. You can replay it from the <b>Tutorial</b> button at the top.</p>`
   },
   {
@@ -58,7 +58,7 @@ const TOUR = [
     when: () => S.hard,
     el: () => $('threatMeter'),
     t: 'Threat level and points',
-    b: () => `<p><b>Meltdown Mode only.</b> The threat level starts at I and rises every five days, up to IX. Each level:</p>
+    b: () => `<p><b>Meltdown and Ultra only.</b> The threat level starts at ${S.ultra ? 'II and rises every four days' : 'I and rises every five days'}, up to IX. Each level:</p>
     <ul><li>makes demand grow faster,</li><li>raises the carbon charge by 35% and upkeep by 12%,</li><li>makes plant breakdowns more likely,</li><li>and brings nastier city events every two or three days.</li></ul>
     <p>Next to it is your <b>score</b>. Each day earns points: 100 × the threat level, scaled by how reliable and how clean the day was. A day with blackouts earns far fewer points.</p>`
   },
@@ -203,13 +203,13 @@ const TOUR = [
     ch: 'Winning',
     when: () => S.hard,
     t: 'Surviving Meltdown',
-    b: () => `<p>Meltdown is ENERGIA’s hardest test. These are the extra rules:</p>
+    b: () => `<p>${S.ultra ? 'Ultra is ENERGIA’s hardest test: Meltdown with the dials turned up again. The threat level starts at II and rises every four days, an event arrives every day or two, breakdowns are 50% more likely (up to three a day) and blackout fines are higher. On top of that, the Meltdown rules apply:' : 'Meltdown is the big test in ENERGIA. These are the extra rules:'}</p>
     <ul><li><b>Breakdowns.</b> Any plant except a battery can trip offline for a day without warning. Plants older than ten days fail more often. A superstorm always knocks out your biggest plant.</li><li><b>Keep a reserve.</b> Real grids plan to lose their biggest unit and still cope, which engineers call N-1. Volta and the goals panel show what would happen if your biggest plant failed.</li><li><b>Embargoes</b> double gas and coal fuel prices for a day. <b>Cyberattacks</b> lock every battery for a day. <b>Heat domes</b> cut steam plants by 20%. <b>Smelters</b> add 10% to demand for good.</li><li><b>Less money</b>, a ${S.city.cleanTarget}% clean target, and a stricter public.</li></ul>`
   },
   {
     ch: 'Finish',
     t: 'Tips from Volta',
-    b: () => `<ul><li><b>Mix your sources.</b> Sun and wind rarely fail on the same day, and something dispatchable covers the gaps.</li><li><b>Mind the evening peak.</b> Solar fades just as demand peaks around 18:00, so batteries, wind or hydro carry the evening.</li><li><b>Build near the city</b> when the site is nearly as good, so less power is lost on the lines.</li><li><b>Look ahead.</b> Check the outlook strip and build before a calm, stormy or heatwave day, not after it.</li><li><b>Watch the land.</b> Too many dams and solar farms ruin habitat and turn the public against you.</li><li><b>Work up through the modes.</b> ${S.sandbox ? 'When you want a real challenge, play the modes in order: Basic, Advanced, Endless, then Meltdown.' : S.hard ? 'You’ve reached the final mode. Chase a higher score.' : `When you’re comfortable here, move on to <b>${{ basic: 'Advanced', advanced: 'Endless', endless: 'Meltdown' }[modeKey()]}</b>, the next mode in the recommended order.`}</li><li><b>Save some money.</b> Demand grows every day${S.endless ? ' and faster later on' : ''}, so you will need to keep expanding.</li></ul>
+    b: () => `<ul><li><b>Mix your sources.</b> Sun and wind rarely fail on the same day, and something dispatchable covers the gaps.</li><li><b>Mind the evening peak.</b> Solar fades just as demand peaks around 18:00, so batteries, wind or hydro carry the evening.</li><li><b>Build near the city</b> when the site is nearly as good, so less power is lost on the lines.</li><li><b>Look ahead.</b> Check the outlook strip and build before a calm, stormy or heatwave day, not after it.</li><li><b>Watch the land.</b> Too many dams and solar farms ruin habitat and turn the public against you.</li><li><b>Work up through the modes.</b> ${S.sandbox ? 'When you want a real challenge, play the modes in order: Basic, Advanced, Endless, Meltdown, then Ultra.' : S.ultra ? 'You’ve reached the final mode. Chase a higher score.' : `When you’re comfortable here, move on to <b>${{ basic: 'Advanced', advanced: 'Endless', endless: 'Meltdown', meltdown: 'Ultra' }[modeKey()]}</b>, the next mode in the recommended order.`}</li><li><b>Save some money.</b> Demand grows every day${S.endless ? ' and faster later on' : ''}, so you will need to keep expanding.</li></ul>
     <p>Your game saves automatically in this browser. Achievements are shown on the title screen. ${S.mode === 'advanced' ? 'Open the <b>Academy</b> any time for the deep dive on each producer. ' : ''}Good luck!</p>`
   }
 ];

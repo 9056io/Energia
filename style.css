@@ -1836,6 +1836,32 @@ h2 {
   color: #ffd24a;
 }
 
+/* Ultra Mode: a full-width card under the four main modes, darker than Meltdown */
+.mode.ultramode {
+  width: 100%;
+  margin-top: 12px;
+  background: linear-gradient(160deg, #12060f, #3d0a2a 55%, #6b0f1a);
+  border-color: #6b0f1a;
+  color: #fde8ef;
+}
+.mode.ultramode b {
+  color: #ff7ab0;
+}
+.mode.ultramode span {
+  color: #f0c4d6;
+}
+.mode.ultramode small {
+  color: #ffd24a;
+  font-weight: 700;
+  font-size: 13px;
+}
+.mode.ultramode .step {
+  background: rgba(255, 255, 255, 0.16);
+}
+.mode.ultramode.next .step::after {
+  color: #ffd24a;
+}
+
 /* Sandbox Mode */
 .mode.sandboxmode {
   width: 100%;

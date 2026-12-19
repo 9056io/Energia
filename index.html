@@ -19,7 +19,7 @@
       href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=15" />
   </head>
   <body>
     <header class="top">
@@ -247,8 +247,8 @@
         </p>
         <button class="btn primary contbtn" id="contBtn" hidden></button>
         <p class="order" id="modeOrder">
-          <b>Recommended order:</b> Basic → Advanced → Endless → Meltdown. Each mode builds on the one before, so play
-          them in order. Every mode is open, so you can still jump ahead.
+          <b>Recommended order:</b> Basic → Advanced → Endless → Meltdown → Ultra. Each mode builds on the one before,
+          so play them in order. Every mode is open, so you can still jump ahead.
         </p>
         <div class="sizerow" id="sizeRow" role="radiogroup" aria-labelledby="sizeLbl">
           <span class="sizelbl" id="sizeLbl">Map size</span>
@@ -289,14 +289,22 @@
             ><small id="endlessBest"></small>
           </button>
           <button class="mode" data-mode="meltdown">
-            <em class="step">4 · Hardest</em>
+            <em class="step">4</em>
             <b>Meltdown Mode</b
             ><span
-              >The hardest test. Endless with a rising threat level, plants that break down, embargoes, cyberattacks and
+              >The big test. Endless with a rising threat level, plants that break down, embargoes, cyberattacks and
               superstorms, less money and a stricter public. Score as many points as you can.</span
             ><small id="meltdownBest"></small>
           </button>
         </div>
+        <button class="mode ultramode" data-mode="ultra">
+          <em class="step">5 · Ultra hard</em><b>Ultra Mode</b
+          ><span
+            >Meltdown with every dial turned up again. The threat starts at level II and climbs every four days, a
+            disaster strikes every day or two, plants break down 50% more often, money is tighter, blackout fines are
+            steeper and you lose below 25% approval. Expect to lose, then beat your high score.</span
+          ><small id="ultraBest"></small>
+        </button>
         <button class="mode sandboxmode" data-mode="sandbox">
           <em class="step">Extra · Free play</em><b>Sandbox Mode</b
           ><span
@@ -332,24 +340,24 @@
     <div class="coach" id="coach" hidden></div>
     <div class="fdguide" id="fdguide" role="dialog" aria-live="polite" hidden></div>
 
-    <script src="data.js?v=13"></script>
-    <script src="engine.js?v=13"></script>
-    <script src="sprites.js?v=13"></script>
-    <script src="mapimport.js?v=13"></script>
-    <script src="game/core.js?v=13"></script>
-    <script src="game/map.js?v=13"></script>
-    <script src="game/iso.js?v=14"></script>
-    <script src="game/effects.js?v=13"></script>
-    <script src="game/life.js?v=13"></script>
-    <script src="game/build.js?v=13"></script>
-    <script src="game/panels.js?v=13"></script>
-    <script src="game/day.js?v=13"></script>
-    <script src="game/volta.js?v=13"></script>
-    <script src="game/academy.js?v=13"></script>
-    <script src="game/tutorial.js?v=13"></script>
-    <script src="game/firstday.js?v=13"></script>
-    <script src="game/editor.js?v=13"></script>
-    <script src="game/import.js?v=13"></script>
-    <script src="game/main.js?v=14"></script>
+    <script src="data.js?v=15"></script>
+    <script src="engine.js?v=15"></script>
+    <script src="sprites.js?v=15"></script>
+    <script src="mapimport.js?v=15"></script>
+    <script src="game/core.js?v=15"></script>
+    <script src="game/map.js?v=15"></script>
+    <script src="game/iso.js?v=15"></script>
+    <script src="game/effects.js?v=15"></script>
+    <script src="game/life.js?v=15"></script>
+    <script src="game/build.js?v=15"></script>
+    <script src="game/panels.js?v=15"></script>
+    <script src="game/day.js?v=15"></script>
+    <script src="game/volta.js?v=15"></script>
+    <script src="game/academy.js?v=15"></script>
+    <script src="game/tutorial.js?v=15"></script>
+    <script src="game/firstday.js?v=15"></script>
+    <script src="game/editor.js?v=15"></script>
+    <script src="game/import.js?v=15"></script>
+    <script src="game/main.js?v=15"></script>
   </body>
 </html>
