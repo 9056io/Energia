@@ -19,7 +19,7 @@
       href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=15" />
+    <link rel="stylesheet" href="style.css?v=17" />
   </head>
   <body>
     <header class="top">
@@ -47,6 +47,7 @@
           <button class="tb" id="helpBtn">How to play</button>
           <button class="tb" id="tourBtn" title="Step-by-step guide to every part of the screen">Tutorial</button>
           <button class="tb" id="academyBtn" hidden>Energy Academy</button>
+          <button class="tb" id="arcadeBtn" title="Seven short energy minigames">Minigames</button>
           <button class="tb" id="soundBtn" aria-pressed="true" title="Sound effects">Sound on</button>
         </div>
       </div>
@@ -313,6 +314,13 @@
             weather. Doesn’t count towards scores or achievements.</span
           >
         </button>
+        <button class="arcadetitle" id="arcadeTitleBtn" type="button">
+          <em class="step">Extra · Minigames</em><b>Power Arcade</b
+          ><span
+            >Seven quick energy games: hold the grid at 50 Hz, catch sunlight, wire up a town, trade a battery, switch
+            off wasted lights, ride out wind storms and race the energy quiz. Win medals and beat your best.</span
+          >
+        </button>
         <div class="seedrow">
           <label for="seedIn">City code</label
           ><input id="seedIn" autocomplete="off" spellcheck="false" placeholder="Random" /><button
@@ -335,29 +343,53 @@
       </div>
     </div>
 
+    <div class="overlay" id="arcade" role="dialog" aria-modal="true" aria-labelledby="arHead" hidden>
+      <div class="arcard">
+        <button class="x" id="arClose" aria-label="Close the arcade">×</button>
+        <div id="arMenu">
+          <h2 id="arHead">Power Arcade</h2>
+          <p class="arlead">
+            Seven quick minigames about how a power grid works. Each lasts under a minute and has bronze, silver and
+            gold medals. They don’t affect your city.
+          </p>
+          <div class="argrid" id="arGrid"></div>
+          <p class="arsum" id="arSum"></p>
+        </div>
+        <div id="arPlay" hidden>
+          <div class="arbar"><button class="btn" id="arBack">← All games</button><b id="arTitle"></b></div>
+          <div class="arstage" id="arStage">
+            <canvas id="arCanvas" tabindex="0" aria-label="Minigame"></canvas>
+            <div class="arend" id="arEnd" role="status" aria-live="polite" hidden></div>
+          </div>
+          <p class="arhow" id="arHow"></p>
+        </div>
+      </div>
+    </div>
+
     <div class="overlay" id="modal" role="dialog" aria-modal="true" hidden><div class="mcard" id="mcard"></div></div>
     <div class="tourshade" id="tourShade" hidden></div>
     <div class="coach" id="coach" hidden></div>
     <div class="fdguide" id="fdguide" role="dialog" aria-live="polite" hidden></div>
 
-    <script src="data.js?v=15"></script>
-    <script src="engine.js?v=15"></script>
-    <script src="sprites.js?v=15"></script>
-    <script src="mapimport.js?v=15"></script>
-    <script src="game/core.js?v=15"></script>
-    <script src="game/map.js?v=15"></script>
-    <script src="game/iso.js?v=15"></script>
-    <script src="game/effects.js?v=15"></script>
-    <script src="game/life.js?v=15"></script>
-    <script src="game/build.js?v=15"></script>
-    <script src="game/panels.js?v=15"></script>
-    <script src="game/day.js?v=15"></script>
-    <script src="game/volta.js?v=15"></script>
-    <script src="game/academy.js?v=15"></script>
-    <script src="game/tutorial.js?v=15"></script>
-    <script src="game/firstday.js?v=15"></script>
-    <script src="game/editor.js?v=15"></script>
-    <script src="game/import.js?v=15"></script>
-    <script src="game/main.js?v=15"></script>
+    <script src="data.js?v=17"></script>
+    <script src="engine.js?v=17"></script>
+    <script src="sprites.js?v=17"></script>
+    <script src="mapimport.js?v=17"></script>
+    <script src="game/core.js?v=17"></script>
+    <script src="game/map.js?v=17"></script>
+    <script src="game/iso.js?v=17"></script>
+    <script src="game/effects.js?v=17"></script>
+    <script src="game/life.js?v=17"></script>
+    <script src="game/build.js?v=17"></script>
+    <script src="game/panels.js?v=17"></script>
+    <script src="game/day.js?v=17"></script>
+    <script src="game/volta.js?v=17"></script>
+    <script src="game/academy.js?v=17"></script>
+    <script src="game/minigames.js?v=17"></script>
+    <script src="game/tutorial.js?v=17"></script>
+    <script src="game/firstday.js?v=17"></script>
+    <script src="game/editor.js?v=17"></script>
+    <script src="game/import.js?v=17"></script>
+    <script src="game/main.js?v=17"></script>
   </body>
 </html>
