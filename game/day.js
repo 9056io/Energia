@@ -315,7 +315,8 @@ const ACH = [
   ['scholar', 'Scholar', 'Pass every Energy Academy quick check'],
   ['marathon', 'Marathon', 'Survive 20 days in Endless Mode'],
   ['meltdown', 'Hold the line', 'Reach threat level IV in Meltdown Mode'],
-  ['ultra', 'Unbreakable', 'Reach threat level V in Ultra Mode']
+  ['ultra', 'Unbreakable', 'Reach threat level V in Ultra Mode'],
+  ['arcade', 'Arcade ace', 'Win gold medals in five Power Arcade minigames']
 ];
 const achGot = () => store.json('energia-ach', []);
 const STAR_SVG =

@@ -1808,7 +1808,8 @@ h2 {
 .order b {
   color: var(--ink, inherit);
 }
-.mode .step {
+.mode .step,
+.arcadetitle .step {
   align-self: flex-start;
   font: 700 12px var(--hd);
   font-style: normal;
@@ -2728,4 +2729,208 @@ canvas.painting {
   .fdguide .fdbody p + p {
     display: none;
   }
+}
+
+/* Power Arcade: seven short minigames, opened from the title screen or the Menu */
+.arcadetitle {
+  position: relative;
+  width: 100%;
+  margin-top: 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 2px solid #1f6f98;
+  background: linear-gradient(135deg, #0b2f42, #12506d 60%, #1f6f98);
+  color: #e8f4f8;
+}
+.arcadetitle b {
+  font: 700 22px var(--hd);
+  color: #ffd24a;
+}
+.arcadetitle span {
+  color: #cfe5ee;
+  font-size: 14.5px;
+}
+.arcadetitle .step {
+  background: rgba(255, 255, 255, 0.16);
+}
+.arcadetitle:hover {
+  border-color: var(--accent);
+}
+.arcard {
+  position: relative;
+  background: var(--panel);
+  border-radius: 18px;
+  width: min(1040px, 100%);
+  padding: clamp(16px, 3vw, 28px);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+.arcard h2 {
+  font-size: clamp(26px, 4vw, 36px);
+  margin: 0 0 6px;
+  padding-right: 48px;
+}
+.arlead,
+.arsum,
+.arhow {
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.arsum {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.argrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.argame {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 14px 12px;
+  border: 2px solid var(--line);
+  border-top: 6px solid var(--gc);
+  border-radius: 14px;
+  background: var(--panel2);
+}
+.argame:hover {
+  border-color: var(--gc);
+}
+.argame em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.argame b {
+  font: 700 20px var(--hd);
+}
+.argame span {
+  color: var(--muted);
+  font-size: 14px;
+  flex: 1;
+}
+.argame small {
+  font-size: 13px;
+  font-weight: 600;
+}
+.medal {
+  font-style: normal;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--mc);
+  color: #1a1a1a;
+}
+.medal.big {
+  font-size: 18px;
+  padding: 3px 14px;
+}
+.arbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 52px 10px 0;
+}
+.arbar b {
+  font: 700 22px var(--hd);
+}
+.arstage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.arstage canvas {
+  display: block;
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #061a26;
+}
+.arhow {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.arend {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(4, 16, 24, 0.7);
+  border-radius: 12px;
+  overflow: auto;
+}
+.arend[hidden] {
+  display: none;
+}
+.arres {
+  background: var(--panel);
+  border-radius: 16px;
+  padding: 20px 22px;
+  max-width: 480px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+.arres h3 {
+  margin: 0;
+  font: 700 24px var(--hd);
+}
+.arscore {
+  font: 700 clamp(44px, 9vw, 68px)/1.1 var(--hd);
+  color: var(--accent);
+}
+.arnote {
+  color: var(--muted);
+  margin: 6px 0;
+}
+.newbest {
+  color: var(--good);
+}
+.arach {
+  color: var(--good);
+}
+.arlearn {
+  text-align: left;
+  font-size: 14px;
+  background: var(--panel2);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.arres .btns {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 14px;
+}
+@media (max-width: 700px) {
+  .arcard {
+    padding: 14px 10px;
+  }
+  .arbar b {
+    font-size: 18px;
+  }
+  .arhow {
+    font-size: 13px;
+  }
+}
+.arbar .btn {
+  white-space: nowrap;
+}
+.arstage canvas:focus-visible {
+  outline-width: 2px;
+  outline-offset: 1px;
 }

@@ -345,6 +345,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape') {
     if (!$('menu').hidden) toggleMenu(false);
+    else if (!$('arcade').hidden) closeArcade();
     else if (!$('academy').hidden) closeAcademy();
     // Esc acts like the window's own close button, so a day report still moves on to planning the next day
     else if (!$('modal').hidden) {
@@ -362,7 +363,8 @@ document.addEventListener('keydown', e => {
     !['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName) &&
     $('modal').hidden &&
     $('title').hidden &&
-    $('academy').hidden
+    $('academy').hidden &&
+    $('arcade').hidden
   ) {
     e.preventDefault();
     runDay();

@@ -11,6 +11,7 @@
  *   day.js       running a day, the day report, the end of the game and achievements
  *   volta.js     Volta, the rule-based grid companion
  *   academy.js   the Energy Academy
+ *   minigames.js the Power Arcade: seven short energy minigames with medals
  *   tutorial.js  the guided tutorial
  *   firstday.js  Volta's short first-day guide for new players
  *   editor.js    the Sandbox map editor
@@ -147,7 +148,9 @@ function sfx(kind) {
         blackout: [110, 0.25],
         win: [523, 0.12, 659, 0.12, 784, 0.12, 1046, 0.3],
         lose: [392, 0.18, 330, 0.18, 262, 0.35],
-        event: [880, 0.08, 660, 0.08, 880, 0.12]
+        event: [880, 0.08, 660, 0.08, 880, 0.12],
+        tick: [700, 0.04],
+        coin: [988, 0.06, 1319, 0.12]
       }[kind] || [];
     let t = actx.currentTime;
     for (let i = 0; i < notes.length; i += 2) {

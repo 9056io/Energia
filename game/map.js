@@ -140,7 +140,7 @@ function envScore(r) {
 /* ---------- drawing ---------- */
 // true while a full-screen panel (title, academy, report) hides the map behind it
 function mapCovered() {
-  return !$('title').hidden || !$('academy').hidden || !$('modal').hidden;
+  return !$('title').hidden || !$('academy').hidden || !$('modal').hidden || !$('arcade').hidden;
 }
 // if the map keeps missing its frame budget, drop to a lower pixel density (never below 1x)
 function trackFrame(ms) {
