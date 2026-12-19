@@ -691,17 +691,37 @@ function isoRedrawTile(g, t, k, ox, oy) {
     water = OPEN_WATER.includes(t.type) || t.type === 'river',
     groundTop = water ? lvl - 0.15 : lvl - 0.35,
     tc = (VIEW.tops && VIEW.tops[t.y * MAP_W + t.x]) || isoTopColor(t, CLIMATES[S.city.climate].plains);
+  // Each side face shows only down to the top of the tile in front of it on that side: below that, the nearer
+  // tile hides it. Clip to that outline and draw the full column, so the cliff reaches the lower ground exactly
+  // instead of ending in a floating slab or painting over the nearer tiles.
+  const hw = k / 2,
+    hh = k / 4,
+    nl = n => (n ? isoLevel(n) : ISO_BASE),
+    dL = Math.max(0, lvl - nl(isoTileAtUV(u, v + 1))) * ISO_LZ * k,
+    dR = Math.max(0, lvl - nl(isoTileAtUV(u + 1, v))) * ISO_LZ * k;
+  g.save();
+  g.beginPath();
+  g.moveTo(cx, ty);
+  g.lineTo(cx + hw, ty + hh);
+  g.lineTo(cx + hw, ty + hh + dR);
+  g.lineTo(cx, ty + hh * 2 + dR);
+  g.lineTo(cx, ty + hh * 2 + dL);
+  g.lineTo(cx - hw, ty + hh + dL);
+  g.lineTo(cx - hw, ty + hh);
+  g.closePath();
+  g.clip();
   isoColumn(
     g,
     cx,
     ((u + v) / 4 - groundTop * ISO_LZ) * k + oy,
     k,
-    groundTop - 0.6,
+    ISO_BASE,
     groundTop,
     rgbOf('#6e5136'),
     t.e > 0.7 ? rgbOf('#5f5145') : rgbOf('#7a5a3c')
   );
   isoColumn(g, cx, ty, k, groundTop, lvl, tc, water ? rgbOf('#2f6f99') : tc);
+  g.restore();
   if (!t.b) isoDecor(g, S.city, t, cx, ty + k * 0.25, k);
 }
 
