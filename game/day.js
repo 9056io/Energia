@@ -16,6 +16,16 @@ function runDay() {
   $('runBtn').disabled = true;
   fdSync();
   document.querySelectorAll('.pcard').forEach(c => (c.disabled = true));
+  // Ultra: sometimes the forecast is wrong, and the real weather is worse
+  const surprise = weatherSurprise(S.city, S.day);
+  if (surprise) {
+    const was = WEATHER.find(w => w.id === S.city.forecast[S.day]).label,
+      now = WEATHER.find(w => w.id === surprise).label;
+    S.city.forecast[S.day] = surprise;
+    say(
+      `<p><b>The forecast was wrong!</b> It promised ${esc(was.toLowerCase())}, but today brings ${esc(now.toLowerCase())} instead. In Ultra Mode, keep a margin for weather that lets you down.</p>`
+    );
+  }
   const trips = rollTrips(S.city, S.b, S.day);
   const res = simulateDay(S.city, S.b, S.day, S.city.forecast[S.day], trips);
   if (trips.length) {

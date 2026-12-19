@@ -270,14 +270,14 @@ function generateCity(seed, mode, endless = false, hard = false, size = 'normal'
   const forecast = [];
   for (let d = 0; d < (endless ? 13 : days + 1); d++) forecast.push(pickWeather(r, climate));
   // city events: rising challenge announced a day ahead
-  const pool = shuffle(hard ? [...CITY_EVENTS, ...HARD_EVENTS] : [...CITY_EVENTS], r),
+  const pool = shuffle(hard ? [...CITY_EVENTS, ...HARD_EVENTS, ...(ultra ? ULTRA_EVENTS : [])] : [...CITY_EVENTS], r),
     events = [];
   const d1 = ultra ? 2 : (hard ? 2 : 3) + Math.floor(r() * 2),
     d2 = (ultra ? 3 : hard ? 4 : 6) + Math.floor(r() * 2);
   for (const day of [d1, d2]) {
     const ev = pool.find(e => !events.some(x => x.id === e.id) && eventFits(e, climate));
     events.push({ ...ev, day });
-    if (ev.weather) forecast[day] = ev.weather;
+    applyEventWeather(forecast, ev, day);
   }
   return {
     seed,
@@ -307,6 +307,14 @@ function generateCity(seed, mode, endless = false, hard = false, size = 'normal'
     carbonTax: mode === 'advanced' ? 0.012 : 0
   };
 }
+/* An event can fix the weather for its day, or for a run of days (a wind drought lasts three). */
+function applyEventWeather(forecast, ev, day) {
+  if (!ev.weather) return;
+  for (let i = 0; i < (ev.span || 1); i++) {
+    while (forecast.length <= day + i) forecast.push('clear');
+    forecast[day + i] = ev.weather;
+  }
+}
 /* Endless Mode: keep generating weather and city events ahead of the player, deterministically from the seed. */
 function extendCity(city, upto) {
   if (!city.endless) return;
@@ -321,11 +329,15 @@ function extendCity(city, upto) {
       gap = city.ultra ? 1 : city.hard ? 2 : last > 15 ? 2 : 3,
       day = last + gap + Math.floor(r() * 2);
     // Meltdown leans harder on the nasty events as the threat level climbs
-    const hardPool = city.hard && r() < (city.ultra ? 0.5 : 0.35) + 0.08 * threatTier(city, day);
-    const pool = (hardPool ? HARD_EVENTS : CITY_EVENTS).filter(e => eventFits(e, city.climate));
+    const hardPool = city.hard && r() < 0.35 + 0.08 * threatTier(city, day);
+    // Ultra mixes in its own events: ash clouds, wind droughts, sagging lines and clean-air orders
+    const ultraPool = city.ultra && r() < 0.4;
+    const pool = (ultraPool ? ULTRA_EVENTS : hardPool ? HARD_EVENTS : CITY_EVENTS).filter(e =>
+      eventFits(e, city.climate)
+    );
     const ev = pool[Math.floor(r() * pool.length)];
     city.events.push({ ...ev, day });
-    if (ev.weather) city.forecast[day] = ev.weather;
+    applyEventWeather(city.forecast, ev, day);
     last = day;
   }
 }
@@ -529,15 +541,37 @@ function rollTrips(city, buildings, day) {
   const running = buildings.filter(b => b.key !== 'battery' && b.online < day);
   for (const b of running) {
     const age = day - (b.builtDay || 1),
-      p = Math.min(city.ultra ? 0.15 : 0.1, (0.01 + 0.007 * tier) * (age > 10 ? 1.6 : 1) * (city.ultra ? 1.5 : 1));
+      p = Math.min(0.1, (0.01 + 0.007 * tier) * (age > 10 ? 1.6 : 1));
     if (rng(city.seed * 977 + day * 613 + b.id * 37)() < p) trips.push(b.id);
   }
-  trips.splice(city.ultra ? 3 : 2); // at most two random trips a day (three in Ultra)
+  trips.splice(2); // at most two random trips a day
   if ((city.events || []).some(e => e.id === 'superstorm' && e.day === day) && running.length) {
     const big = running.reduce((a, b) => (TECH[b.key].cap > TECH[a.key].cap ? b : a));
     if (!trips.includes(big.id)) trips.push(big.id);
   }
   return trips;
+}
+// Ultra: the weather doesn't always match the forecast. About one day in three turns out worse
+// than promised, decided from the city code so a replay gets the same surprises.
+// Days whose weather is set by a city event keep it.
+const WORSE_WEATHER = { clear: 'cloudy', windy: 'calm', cloudy: 'calm', calm: 'cloudy', storm: 'calm' };
+function weatherSurprise(city, day) {
+  if (!city.ultra || day < 2) return null;
+  if ((city.events || []).some(e => e.day <= day && day < e.day + (e.span || 1) && e.weather)) return null;
+  const promised = city.forecast[day],
+    worse = WORSE_WEATHER[promised];
+  if (!worse || rng(city.seed * 557 + day * 389)() >= 0.3) return null;
+  return worse;
+}
+// Ultra: prices climb with the threat level. Every new plant costs 8% more per level above I.
+function buildCost(city, key, day) {
+  const base = TECH[key].cost;
+  if (!city || !city.ultra) return base;
+  return Math.round((base * (1 + 0.08 * (threatTier(city, day) - 1))) / 5) * 5;
+}
+// Ultra: fuel gets scarcer as the threat rises. Gas, coal and biomass fuel cost 15% more per level above I.
+function fuelSqueeze(city, day) {
+  return city.ultra ? 1 + 0.15 * (threatTier(city, day) - 1) : 1;
 }
 // Points for one Meltdown day: more for later (harder) days, for keeping the lights on and for clean power.
 function meltdownPoints(res, tier) {
@@ -715,6 +749,31 @@ const HARD_EVENTS = [
     text: 'A huge smelter adds about 10% to demand around the clock, from this day on.'
   }
 ];
+// Ultra-only events. They test different parts of the grid instead of just breaking plants.
+const ULTRA_EVENTS = [
+  {
+    id: 'ash',
+    title: 'Volcanic ash cloud',
+    text: 'Ash from a faraway eruption dims the sky: solar panels make only 30% of their usual power for this one day.'
+  },
+  {
+    id: 'winddrought',
+    title: 'Wind drought',
+    text: 'A stuck high-pressure system brings three days of still air, starting this day. Turbines will barely turn.',
+    weather: 'calm',
+    span: 3
+  },
+  {
+    id: 'lines',
+    title: 'Sagging power lines',
+    text: 'Heat and sabotage damage the transmission lines: every plant loses twice as much power on the way to the city for this one day.'
+  },
+  {
+    id: 'cleanair',
+    title: 'Clean-air order',
+    text: 'Smog alert! The city orders every coal and biomass plant to shut down for this one day.'
+  }
+];
 const THERMAL = ['nuclear', 'coal', 'gas', 'biomass'];
 const sunShape = h => (h < 6 || h > 19 ? 0 : Math.max(0, Math.sin(((h - 6) / 13.5) * Math.PI)) ** 1.2);
 function windPower(v, advanced) {
@@ -753,25 +812,35 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
   };
   ALL_TECH.forEach(k => (res.bySource[k] = 0));
   const todays = new Set((city.events || []).filter(e => e.day === day).map(e => e.id));
+  const cleanAir = todays.has('cleanair');
   const live = buildings.filter(
-    b => b.online <= day && !trips.includes(b.id) && !(b.key === 'battery' && todays.has('cyber'))
+    b =>
+      b.online <= day &&
+      !trips.includes(b.id) &&
+      !(b.key === 'battery' && todays.has('cyber')) &&
+      !(cleanAir && (b.key === 'coal' || b.key === 'biomass'))
   );
+  // share of a plant's output that reaches the city; sagging lines double the loss
+  const lineMult = todays.has('lines') ? 2 : 1,
+    keep = b => Math.max(0, 1 - b.loss * lineMult),
+    ashSun = todays.has('ash') ? 0.3 : 1,
+    squeeze = fuelSqueeze(city, day);
   const hydroBudget = new Map();
   live
     .filter(b => b.key === 'hydro')
-    .forEach(b => hydroBudget.set(b, TECH.hydro.cap * 24 * 0.55 * b.q * clamp(W.rain, 0, 1.2) * (1 - b.loss)));
+    .forEach(b => hydroBudget.set(b, TECH.hydro.cap * 24 * 0.55 * b.q * clamp(W.rain, 0, 1.2) * keep(b)));
   // pass 1: residual demand after variable and must-run output, used to save hydro water for the hardest hours
   const avail = h => {
     let s = 0;
     for (const b of live) {
       const d = TECH[b.key];
       let p = 0;
-      if (b.key === 'solar') p = d.cap * b.q * sunShape(h) * W.sun * cloud[h];
+      if (b.key === 'solar') p = d.cap * b.q * sunShape(h) * W.sun * cloud[h] * ashSun;
       else if (b.key === 'wind' || b.key === 'offshore')
         p = d.cap * windPower(b.q * W.wind * gust[h] * (b.key === 'offshore' ? 1.08 : 1), adv);
       else if (b.key === 'geothermal') p = d.cap * (0.55 + 0.4 * b.q);
       else if (b.key === 'nuclear' || b.key === 'coal') p = d.cap * d.minLoad * derate;
-      s += Math.min(p, d.cap) * (1 - b.loss);
+      s += Math.min(p, d.cap) * keep(b);
     }
     return s;
   };
@@ -779,7 +848,7 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
     embargo = todays.has('embargo');
   const derate = todays.has('heatdome') ? 0.8 : W.hot ? 0.88 : 1; // warm or scarce cooling water limits every steam plant
   const resid = dem.map((D, h) => Math.max(0, D - avail(h)));
-  const hydroCap = live.filter(b => b.key === 'hydro').reduce((s, b) => s + TECH.hydro.cap * (1 - b.loss), 0);
+  const hydroCap = live.filter(b => b.key === 'hydro').reduce((s, b) => s + TECH.hydro.cap * keep(b), 0);
   const hydroTotal = [...hydroBudget.values()].reduce((a, b) => a + b, 0);
   let lo = 0,
     hi = Math.max(0, ...resid);
@@ -798,12 +867,12 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
     for (const b of live) {
       const d = TECH[b.key];
       let p = 0;
-      if (b.key === 'solar') p = d.cap * b.q * sunShape(h) * W.sun * cloud[h];
+      if (b.key === 'solar') p = d.cap * b.q * sunShape(h) * W.sun * cloud[h] * ashSun;
       else if (b.key === 'wind' || b.key === 'offshore')
         p = d.cap * windPower(b.q * W.wind * gust[h] * (b.key === 'offshore' ? 1.08 : 1), adv);
       else if (b.key === 'geothermal') p = d.cap * (0.55 + 0.4 * b.q);
       else if (b.key === 'nuclear' || b.key === 'coal') p = d.cap * d.minLoad * derate;
-      p = Math.min(p, d.cap) * (1 - b.loss);
+      p = Math.min(p, d.cap) * keep(b);
       b.now = p;
       out[b.key] += p;
       supply += p; // sunny-day boosts never exceed nameplate capacity
@@ -838,7 +907,7 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
       for (const b of live.filter(b => b.key === 'hydro')) {
         if (net <= 0 || hcap <= 0) break;
         const left = hydroBudget.get(b);
-        const p = Math.min(net, hcap, TECH.hydro.cap * (1 - b.loss), left);
+        const p = Math.min(net, hcap, TECH.hydro.cap * keep(b), left);
         hydroBudget.set(b, left - p);
         hcap -= p;
         b.now = p;
@@ -852,8 +921,8 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
           if (net <= 0) break;
           const d = TECH[k];
           const max =
-            d.cap * derate * (k === 'biomass' ? 0.5 + 0.5 * b.q : 1) * (1 - b.loss) -
-            (d.minLoad ? d.cap * d.minLoad * derate * (1 - b.loss) : 0);
+            d.cap * derate * (k === 'biomass' ? 0.5 + 0.5 * b.q : 1) * keep(b) -
+            (d.minLoad ? d.cap * d.minLoad * derate * keep(b) : 0);
           const p = Math.min(net, max);
           b.now = (b.now || 0) + p;
           out[k] += p;
@@ -864,7 +933,7 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
       for (const b of live.filter(b => b.key === 'hydro')) {
         if (net <= 0) break;
         const left = hydroBudget.get(b);
-        const p = Math.min(net, TECH.hydro.cap * (1 - b.loss) - (b.now || 0), left);
+        const p = Math.min(net, TECH.hydro.cap * keep(b) - (b.now || 0), left);
         if (p > 0) {
           hydroBudget.set(b, left - p);
           b.now += p;
@@ -880,7 +949,11 @@ function simulateDay(city, buildings, day, weatherId, trips = []) {
       res.bySource[k] += out[k];
       res.co2 += out[k] * TECH[k].co2;
       res.fuel +=
-        out[k] * TECH[k].fuel * (k === 'gas' && spike ? 2.5 : 1) * ((k === 'gas' || k === 'coal') && embargo ? 2 : 1);
+        out[k] *
+        TECH[k].fuel *
+        (k === 'gas' && spike ? 2.5 : 1) *
+        ((k === 'gas' || k === 'coal') && embargo ? 2 : 1) *
+        (k === 'nuclear' ? 1 : squeeze);
     }
     res.served += served;
     res.demand += D;
@@ -990,6 +1063,10 @@ if (typeof module !== 'undefined')
     rollTrips,
     meltdownPoints,
     HARD_EVENTS,
+    ULTRA_EVENTS,
+    weatherSurprise,
+    buildCost,
+    fuelSqueeze,
     habitatScore,
     floodTiles,
     generateCity,

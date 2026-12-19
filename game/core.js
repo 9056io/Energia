@@ -230,6 +230,8 @@ function bestSites(key, n = 3) {
     .sort((a, b) => b.q * (1 - b.loss) - a.q * (1 - a.loss))
     .slice(0, n);
 }
+// what a new plant costs today (Ultra prices climb with the threat level)
+const price = k => buildCost(S.city, k, S.day);
 function cloneB() {
   return S.b.map(b => ({ ...b }));
 }

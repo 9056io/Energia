@@ -5,7 +5,7 @@ function renderTray() {
   $('tray').innerHTML = techList()
     .map((k, i) => {
       const d = TECH[k];
-      return `<button class="pcard" style="--i:${i}" data-k="${k}" title="${esc(d.blurb)}"><span class="sw" style="background:${d.color}"></span><canvas width="96" height="96"></canvas><b>${d.short}</b><small>${money(d.cost)} · ${capLabel(d)}</small></button>`;
+      return `<button class="pcard" style="--i:${i}" data-k="${k}" title="${esc(d.blurb)}"><span class="sw" style="background:${d.color}"></span><canvas width="96" height="96"></canvas><b>${d.short}</b><small>${money(price(k))} · ${capLabel(d)}</small></button>`;
     })
     .join('');
   document.querySelectorAll('.pcard').forEach(card => {
@@ -27,9 +27,9 @@ function refreshTray() {
     const k = c.dataset.k,
       none = !S.city.tiles.some(t => canPlace(S.city, k, t).ok && !t.b);
     c.classList.toggle('armed', S.armed === k);
-    c.classList.toggle('poor', none || !canPay(TECH[k].cost));
+    c.classList.toggle('poor', none || !canPay(price(k)));
     const sm = c.querySelector('small');
-    sm.textContent = none ? 'No site here' : `${money(TECH[k].cost)} · ${capLabel(TECH[k])}`;
+    sm.textContent = none ? 'No site here' : `${money(price(k))} · ${capLabel(TECH[k])}`;
   });
 }
 function arm(k) {
@@ -131,7 +131,7 @@ function showTip(t, cx, cy) {
           : d.kind === 'dispatch'
             ? `Up to ${fmt(d.cap * (key === 'biomass' ? 0.5 + 0.5 * q : 1) * (1 - loss))} MW on demand`
             : `Average ≈ ${fmt(avg)} MW`) +
-        `<br>Habitat −${d.habitat}${d.air ? ` · <span class="no">Smoke ${d.air >= 0.5 ? 'heavy' : d.air >= 0.2 ? 'moderate' : 'light'}</span>` : ''}${key === 'hydro' ? ` · floods ${floodTiles(S.city, t).length} tiles` : ''}<br>Line loss ${pct(loss)} · Cost ${money(d.cost)}${!canPay(d.cost) ? ' <span class="no">(not enough funds)</span>' : ''}`;
+        `<br>Habitat −${d.habitat}${d.air ? ` · <span class="no">Smoke ${d.air >= 0.5 ? 'heavy' : d.air >= 0.2 ? 'moderate' : 'light'}</span>` : ''}${key === 'hydro' ? ` · floods ${floodTiles(S.city, t).length} tiles` : ''}<br>Line loss ${pct(loss)} · Cost ${money(price(key))}${!canPay(price(key)) ? ' <span class="no">(not enough funds)</span>' : ''}`;
     }
   } else {
     const b = t.b;
@@ -210,7 +210,7 @@ canvas.addEventListener('focus', () => {
 /* ---------- building ---------- */
 // build the card the player is holding; let go of it once they can't afford another
 function buildArmed(t) {
-  if (place(S.armed, t) && !canPay(TECH[S.armed].cost)) arm(S.armed);
+  if (place(S.armed, t) && !canPay(price(S.armed))) arm(S.armed);
 }
 // put a producer on tile t (no checks, no cost): shared by building and by loading a saved game
 function addBuilding(key, t, props) {
@@ -227,15 +227,16 @@ function addBuilding(key, t, props) {
 }
 function place(key, t) {
   const c = canPlace(S.city, key, t),
-    d = TECH[key];
+    d = TECH[key],
+    cost = price(key);
   if (!c.ok) {
     sfx('error');
     toastVolta(`${d.short} can’t go there: ${c.why.toLowerCase()}.`);
     return false;
   }
-  if (!canPay(d.cost)) {
+  if (!canPay(cost)) {
     toastVolta(
-      `You need ${money(d.cost)} for a ${d.name.toLowerCase()} but have ${money(S.funds)}. Run a day to earn more, or sell something.`
+      `You need ${money(cost)} for a ${d.name.toLowerCase()} but have ${money(S.funds)}. Run a day to earn more, or sell something.`
     );
     return false;
   }
@@ -244,15 +245,16 @@ function place(key, t) {
     soc: key === 'battery' ? TECH.battery.store * 0.5 : 0,
     online: S.day + (S.mode === 'advanced' ? d.build || 0 : 0),
     builtDay: S.day,
+    paid: cost,
     t0: performance.now()
   });
-  if (!S.sandbox) S.funds -= d.cost;
+  if (!S.sandbox) S.funds -= cost;
   S.highlights = S.highlights.filter(h => h !== t);
   if (!S.quiet) onBuildComment(b, t);
   sfx('build');
   S.undo.push(b.id);
   update();
-  if (!S.sandbox) floatText(t.x, t.y, '−' + money(d.cost), '#ffd0b8');
+  if (!S.sandbox) floatText(t.x, t.y, '−' + money(cost), '#ffd0b8');
   if (before && !S.quiet) {
     const dr = (S.proj.reliability - before.rel) * 100,
       dc = (S.proj.cleanShare - before.clean) * 100;
@@ -292,7 +294,8 @@ function nearestCity(t) {
   return best && m > 0.5 ? { x: best.x, y: best.y } : null;
 }
 function remove(b) {
-  const refund = b.builtDay === S.day ? TECH[b.key].cost : Math.round(TECH[b.key].cost * 0.4);
+  const paid = b.paid || TECH[b.key].cost,
+    refund = b.builtDay === S.day ? paid : Math.round(paid * 0.4);
   sfx('sell');
   if (!S.sandbox) S.funds += refund;
   S.b = S.b.filter(x => x !== b);
@@ -303,7 +306,7 @@ function remove(b) {
   S.selected = null;
   closeInspect();
   toastVolta(
-    `${TECH[b.key].name} removed. ${refund === TECH[b.key].cost ? 'Built today, so you got a full refund' : 'Recovered ' + money(refund) + ' (40% resale)'}.`
+    `${TECH[b.key].name} removed. ${b.builtDay === S.day ? 'Built today, so you got a full refund' : 'Recovered ' + money(refund) + ' (40% resale)'}.`
   );
   update();
 }
@@ -325,7 +328,7 @@ function inspectTile(t) {
     <p>${esc(d.impact)}</p>
     <div class="row"><span>Upkeep</span><b>${money(d.upkeep)}/day${d.fuel ? ' + fuel' : ''}</b></div>
     ${b.online > S.day ? `<div class="row"><span>Status</span><b>Online in ${b.online - S.day} day(s)</b></div>` : ''}
-    <div class="btns"><button class="btn danger" id="rmBtn">${b.builtDay === S.day ? 'Undo build (full refund)' : 'Sell for ' + money(TECH[b.key].cost * 0.4)}</button><button class="btn" id="inClose">Close</button></div>`;
+    <div class="btns"><button class="btn danger" id="rmBtn">${b.builtDay === S.day ? 'Undo build (full refund)' : 'Sell for ' + money(Math.round((b.paid || TECH[b.key].cost) * 0.4))}</button><button class="btn" id="inClose">Close</button></div>`;
     el.hidden = false;
     $('rmBtn').onclick = () => remove(b);
   } else {

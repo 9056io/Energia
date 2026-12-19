@@ -25,7 +25,15 @@ function saveGame() {
     day: S.day,
     funds: S.funds,
     approval: S.approval,
-    builds: S.b.map(b => ({ key: b.key, x: b.x, y: b.y, builtDay: b.builtDay, online: b.online, soc: b.soc })),
+    builds: S.b.map(b => ({
+      key: b.key,
+      x: b.x,
+      y: b.y,
+      builtDay: b.builtDay,
+      online: b.online,
+      soc: b.soc,
+      paid: b.paid
+    })),
     results: S.results.map(r => Object.fromEntries(KEEP.map(k => [k, r[k]])))
   };
   store.set('energia-save', JSON.stringify(data));
@@ -43,7 +51,7 @@ function resumeGame(d) {
   for (const x of d.builds) {
     const t = tileAt(S.city, x.x, x.y);
     if (!t || t.b) continue;
-    addBuilding(x.key, t, { soc: x.soc, online: x.online, builtDay: x.builtDay, t0: 0 });
+    addBuilding(x.key, t, { soc: x.soc, online: x.online, builtDay: x.builtDay, paid: x.paid, t0: 0 });
     firstBuilds.add(x.key);
   }
   S.day = d.day;
@@ -131,7 +139,7 @@ function newGame(
     );
   else if (ultra)
     say(
-      `<p>Hi, I’m <b>Volta</b>. Welcome to <b>${esc(S.city.name)}</b>, and to <b>Ultra Mode</b>. This is Meltdown with every dial turned up again, so expect to lose. You start with just ${money(S.funds)}, an ${S.city.cleanTarget}% clean target and no day limit.</p><ul><li>The <b>threat level starts at II</b> and rises every <b>four</b> days. Demand grows faster than in Meltdown.</li><li><b>A city event every day or two</b>, and most of them are the nasty Meltdown disasters. The first one hits on day 2.</li><li><b>Plants break down 50% more often</b>, up to three a day.</li><li><b>Blackout fines are higher</b> and the public barely rewards a perfect day. You lose below 25% approval or $−50M.</li></ul><p>Build spare capacity from day 1. Press <b>Analyse the city</b> to start.</p>`
+      `<p>Hi, I’m <b>Volta</b>. Welcome to <b>${esc(S.city.name)}</b>, and to <b>Ultra Mode</b>. This is Meltdown with every dial turned up again, so expect to lose. You start with just ${money(S.funds)}, an ${S.city.cleanTarget}% clean target and no day limit.</p><ul><li>The <b>threat level starts at II</b> and rises every <b>four</b> days. Demand grows faster than in Meltdown.</li><li><b>A city event every day or two</b>, the first on day 2. On top of the Meltdown disasters come four Ultra ones: <b>volcanic ash</b> that dims solar, a three-day <b>wind drought</b>, <b>sagging power lines</b> that double line losses, and a <b>clean-air order</b> that shuts coal and biomass for a day.</li><li><b>The forecast can be wrong.</b> About one day in three, the weather turns out worse than promised.</li><li><b>Prices climb.</b> New plants cost 8% more for every threat level, and fuel 15% more. Build early.</li><li><b>Blackout fines are higher</b> and the public barely rewards a perfect day. You lose below 25% approval or $−50M.</li></ul><p>Build spare capacity from day 1. Press <b>Analyse the city</b> to start.</p>`
     );
   else if (hard)
     say(
@@ -311,7 +319,7 @@ $('helpBtn').onclick = () => {
 <p>Days marked <b>!</b> on the outlook strip bring city events, such as a new factory, an electric car boom or a gas price spike. Volta warns you a day ahead. Press Ctrl+Z to undo today’s builds.</p>
 <p><b>Recommended order:</b> play <b>Basic</b> first to learn the loop, then <b>Advanced</b> for all ten producers, then <b>Endless</b> to see how long you can last, then <b>Meltdown</b>, and finally <b>Ultra</b>, the hardest test. Every mode is always open, and the title screen marks the one to try next.</p>
 <p><b>Sandbox Mode</b> is free play outside that order: unlimited money, every producer, no losing, no day limit and a menu to pick today’s weather. Press <b>Edit map</b> to paint your own terrain, water, towns and sun or wind zones, or import a real place from OpenStreetMap: search for a town, frame it, and its coastline, water, parks, streets, summits and real power plants become your map. You can touch up the result with the brushes. Use it to test ideas. Sandbox games don’t count towards best scores or achievements.</p>
-<p>Win by keeping reliability above 97%, reaching the clean-energy target and keeping the public on side for ten days. In Endless Mode there is no finish line: survive as many days as you can, then retire to see your score. Meltdown Mode is Endless with a rising threat level, random plant breakdowns, harsher events, less money and a points score. Ultra Mode is the hardest: Meltdown with the threat starting higher and rising faster, a disaster every day or two, more breakdowns, even less money and a public that loses patience at 25% approval. Tap any building to sell it, with a full refund on the day it was built.</p>
+<p>Win by keeping reliability above 97%, reaching the clean-energy target and keeping the public on side for ten days. In Endless Mode there is no finish line: survive as many days as you can, then retire to see your score. Meltdown Mode is Endless with a rising threat level, random plant breakdowns, harsher events, less money and a points score. Ultra Mode is the hardest: Meltdown with the threat starting higher and rising faster, a disaster every day or two (including ash clouds, wind droughts, sagging lines and clean-air orders), forecasts that can be wrong, build and fuel prices that climb with the threat, even less money and a public that loses patience at 25% approval. Tap any building to sell it, with a full refund on the day it was built.</p>
 <div class="btns">${S.city && S.day === 1 && !S.results.length && !S.over && !fdOn() ? '<button class="btn" id="mFirst">Walk me through day 1</button>' : ''}<button class="btn" id="mTour">Replay the tutorial</button><button class="btn primary" id="mOk">Back to the map</button></div>`);
   $('mOk').onclick = closeModal;
   if ($('mTour'))
